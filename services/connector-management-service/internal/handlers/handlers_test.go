@@ -1902,7 +1902,10 @@ func TestRegistrationHandlerFlow(t *testing.T) {
 	owner := uuid.New()
 	store := newFakeStore(owner)
 	source := store.connections[0].ID
-	store.connections[0].Config = json.RawMessage(`{"tables":[{"selector":"public.orders","display_name":"Orders","source_kind":"table","supports_zero_copy":true}]}`)
+	// sample_rows keeps this a happy-path flow: a registration whose source
+	// config carries no inline rows answers 501 on both query entry points
+	// (see registration_query_test.go).
+	store.connections[0].Config = json.RawMessage(`{"tables":[{"selector":"public.orders","display_name":"Orders","source_kind":"table","supports_zero_copy":true,"sample_rows":[{"id":1},{"id":2}]}]}`)
 	h := &handlers.Handlers{Repo: store}
 
 	req := withRouteParam(authedReq(http.MethodPost, "/discover", ``, owner), "id", source.String())

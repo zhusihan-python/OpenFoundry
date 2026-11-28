@@ -63,6 +63,13 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
   version, and a changed field order.
 
 ### Changed
+- **BREAKING:** Data Connection virtual table queries answer HTTP 501 with
+  `{"error":"registration query has no readable inline data"}` for a registered table
+  whose source config carries no readable inline rows (no rows key, a non-array or
+  null rows value, or a selector the config does not list). They used to answer 200
+  with made-up `selector`/`row_number` rows; callers that treated that 200 as data
+  must handle the 501. No code in this repository calls these endpoints; the Iceberg
+  `LoadTable` config still advertises the JSON one as `foundry-vended`.
 - **BREAKING:** The bundled Iceberg catalog returns HTTP 503 for valid row appends
   because it cannot persist Parquet data. Before resuming audit or AI consumers,
   configure a durable OpenFoundry table writer as described in the
@@ -75,6 +82,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - _(add entries here)_
 
 ### Fixed
+- Data Connection virtual table queries no longer fabricate rows for an empty table. A registered table whose source config holds an explicitly empty rows array answers `rows: []` and `row_count: 0` on the JSON endpoint, and an Arrow IPC stream that decodes to 0 rows on the Arrow endpoint. Unregistered ids still answer 404.
 - Agent-runtime records a purpose decision before chat and copilot inference. Pipeline Builder supplies its configured workload purpose and checks generated transforms against the current graph.
 - Composed LLM previews account for downstream joins, filters, and ordering.
   A preview that needs more rows than the model preview budget fails before
