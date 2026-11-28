@@ -454,7 +454,10 @@ func (h *Handlers) QueryRegistration(w http.ResponseWriter, r *http.Request) {
 	if r.Body != nil && json.NewDecoder(r.Body).Decode(&body) == nil && body.Limit != nil {
 		limit = *body.Limit
 	}
-	response := virtualTableQueryFromConfig(c, reg, limit)
+	response, ok := queryRegistrationRows(w, c, reg, limit)
+	if !ok {
+		return
+	}
 	writeJSON(w, http.StatusOK, response)
 }
 
@@ -503,7 +506,10 @@ func (h *Handlers) QueryRegistrationArrow(w http.ResponseWriter, r *http.Request
 		writeJSONErr(w, http.StatusNotFound, "connection not found")
 		return
 	}
-	query := virtualTableQueryFromConfig(c, reg, limit)
+	query, ok := queryRegistrationRows(w, c, reg, limit)
+	if !ok {
+		return
+	}
 	stream, err := materializeArrowStream(query.Columns, query.Rows)
 	if err != nil {
 		writeJSONErr(w, http.StatusInternalServerError, "failed to encode arrow stream")
@@ -514,20 +520,34 @@ func (h *Handlers) QueryRegistrationArrow(w http.ResponseWriter, r *http.Request
 	_, _ = w.Write(stream)
 }
 
-func virtualTableQueryFromConfig(c *models.Connection, reg *models.ConnectionRegistration, limit int) models.VirtualTableQueryResponse {
+// errRegistrationNoInline is returned for a registered selector whose source
+// config carries no readable rows. The query surface only reads inline sample
+// rows, so there is nothing truthful to answer: neither a fabricated row nor
+// a successful empty table (that is reserved for an explicit empty array).
+var errRegistrationNoInline = errors.New("registration query has no readable inline data")
+
+// queryRegistrationRows is the shared body of both query entry points: it
+// answers the 501 itself and reports whether the caller still has to write a
+// body.
+func queryRegistrationRows(w http.ResponseWriter, c *models.Connection, reg *models.ConnectionRegistration, limit int) (models.VirtualTableQueryResponse, bool) {
+	query, err := virtualTableQueryFromConfig(c, reg, limit)
+	if err != nil {
+		writeJSONErr(w, http.StatusNotImplemented, errRegistrationNoInline.Error())
+		return models.VirtualTableQueryResponse{}, false
+	}
+	return query, true
+}
+
+func virtualTableQueryFromConfig(c *models.Connection, reg *models.ConnectionRegistration, limit int) (models.VirtualTableQueryResponse, error) {
 	if limit < 1 {
 		limit = 1
 	}
 	if limit > 500 {
 		limit = 500
 	}
-	rows := rowsForSelector(c.Config, reg.Selector, limit)
-	if len(rows) == 0 {
-		rows = make([]json.RawMessage, 0, limit)
-		for i := 0; i < limit; i++ {
-			b, _ := json.Marshal(map[string]any{"selector": reg.Selector, "row_number": i + 1})
-			rows = append(rows, b)
-		}
+	rows, ok := rowsForSelector(c.Config, reg.Selector, limit)
+	if !ok {
+		return models.VirtualTableQueryResponse{}, errRegistrationNoInline
 	}
 	columns := columnsForRows(rows)
 	sig := reg.LastSourceSignature
@@ -538,10 +558,13 @@ func virtualTableQueryFromConfig(c *models.Connection, reg *models.ConnectionReg
 		sig = &value
 	}
 	meta := json.RawMessage(fmt.Sprintf(`{"connection_type":%q,"adapter":"go_inline"}`, c.ConnectorType))
-	return models.VirtualTableQueryResponse{Selector: reg.Selector, Mode: reg.RegistrationMode, Columns: columns, RowCount: len(rows), Rows: rows, SourceSignature: sig, Metadata: meta}
+	return models.VirtualTableQueryResponse{Selector: reg.Selector, Mode: reg.RegistrationMode, Columns: columns, RowCount: len(rows), Rows: rows, SourceSignature: sig, Metadata: meta}, nil
 }
 
-func rowsForSelector(config json.RawMessage, selector string, limit int) []json.RawMessage {
+// rowsForSelector returns the inline rows configured for selector, capped at
+// limit. ok is false when no config entry for the selector carries a rows
+// array; it is true for an explicitly empty one.
+func rowsForSelector(config json.RawMessage, selector string, limit int) ([]json.RawMessage, bool) {
 	var cfg map[string]json.RawMessage
 	_ = json.Unmarshal(config, &cfg)
 	for _, key := range []string{"tables", "datasets", "iceberg_tables", "delta_tables", "topics", "streams", "entities", "objects"} {
@@ -560,12 +583,12 @@ func rowsForSelector(config json.RawMessage, selector string, limit int) []json.
 			}
 			for _, rowKey := range []string{"sample_rows", "rows", "records", "messages"} {
 				if rows, ok := rawRows(entry[rowKey], limit); ok {
-					return rows
+					return rows, true
 				}
 			}
 		}
 	}
-	return nil
+	return nil, false
 }
 
 func rawRows(value any, limit int) ([]json.RawMessage, bool) {
