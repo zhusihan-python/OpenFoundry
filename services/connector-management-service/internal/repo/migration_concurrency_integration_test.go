@@ -316,6 +316,40 @@ func waitBackendLocksCleared(t *testing.T, observer *pgxpool.Pool, pid int32, lo
 	}
 }
 
+// waitBackendIdleOrGone polls until the backend is gone or idle within a bound.
+// Right after the cancelled lock wait the server can still report the backend
+// as "active" or as "idle in transaction (aborted)": the statement was
+// cancelled, but the transaction is not yet rolled back and the connection
+// not yet closed. A backend that is still running or still inside a
+// transaction when the bound expires is an abandoned transaction and fails
+// here; so does any lookup error other than "no such backend". The poll is a
+// wait, not a relaxation.
+func waitBackendIdleOrGone(t *testing.T, observer *pgxpool.Pool, pid int32) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	last := "<unobserved>"
+	for {
+		var state *string
+		err := observer.QueryRow(context.Background(),
+			`SELECT state FROM pg_stat_activity WHERE pid = $1`, pid).Scan(&state)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return
+		}
+		require.NoError(t, err, "backend %d must be either gone or readable", pid)
+		if state != nil && *state == "idle" {
+			return
+		}
+		if state != nil {
+			last = *state
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("backend %d is still %q after the bounded wait: it must be gone or idle, never an abandoned transaction",
+				pid, last)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 // isBoundedMigrateCancel classifies the acceptable bounded outcomes of a
 // cancelled in-wait Migrate: a context error surfaced by pgx, or PG's own
 // query_canceled (SQLSTATE 57014).
@@ -596,16 +630,11 @@ func TestPGMigrateLockWaitCancellation(t *testing.T) {
 	waitBackendLocksCleared(t, r.Pool, pid, "advisory")
 	waitBackendLocksCleared(t, r.Pool, pid, "relation")
 	// The backend is either gone (pgx destroyed the cancelled connection) or
-	// idle — never an abandoned transaction.
-	var state *string
-	stateErr := r.Pool.QueryRow(ctx,
-		`SELECT state FROM pg_stat_activity WHERE pid = $1`, pid).Scan(&state)
-	if stateErr == nil {
-		assert.Equal(t, "idle", *state, "a surviving backend must be idle, never an abandoned transaction")
-	} else {
-		require.ErrorIs(t, stateErr, pgx.ErrNoRows,
-			"backend must be either gone (conn destroyed by the cancel) or readable")
-	}
+	// idle — never an abandoned transaction. Like the locks above, this is an
+	// eventual property with a bound: the cancelled statement can leave the
+	// backend in "idle in transaction (aborted)" for a moment before the
+	// server processes the close.
+	waitBackendIdleOrGone(t, r.Pool, pid)
 
 	// Release the holder; the SAME pool migrates successfully under a fresh
 	// context.
