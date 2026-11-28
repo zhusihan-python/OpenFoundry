@@ -317,9 +317,9 @@ func waitBackendLocksCleared(t *testing.T, observer *pgxpool.Pool, pid int32, lo
 }
 
 // waitBackendIdleOrGone polls until the backend is gone or idle within a bound.
-// Right after the cancelled lock wait the server can still report the backend
+// Right after the canceled lock wait the server can still report the backend
 // as "active" or as "idle in transaction (aborted)": the statement was
-// cancelled, but the transaction is not yet rolled back and the connection
+// canceled, but the transaction is not yet rolled back and the connection
 // not yet closed. A backend that is still running or still inside a
 // transaction when the bound expires is an abandoned transaction and fails
 // here; so does any lookup error other than "no such backend". The poll is a
@@ -631,7 +631,7 @@ func TestPGMigrateLockWaitCancellation(t *testing.T) {
 	waitBackendLocksCleared(t, r.Pool, pid, "relation")
 	// The backend is either gone (pgx destroyed the cancelled connection) or
 	// idle — never an abandoned transaction. Like the locks above, this is an
-	// eventual property with a bound: the cancelled statement can leave the
+	// eventual property with a bound: the canceled statement can leave the
 	// backend in "idle in transaction (aborted)" for a moment before the
 	// server processes the close.
 	waitBackendIdleOrGone(t, r.Pool, pid)
