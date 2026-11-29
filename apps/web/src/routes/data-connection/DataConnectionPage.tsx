@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import {
   capabilityLabel,
   dataConnection,
+  filterSources,
   type Source,
   type SourceStatus,
 } from '@/lib/api/data-connection';
@@ -113,20 +114,10 @@ export function DataConnectionPage() {
     }
   }
 
-  const filteredSources = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return sources.filter((source) => {
-      if (statusFilter !== 'all' && source.status !== statusFilter) return false;
-      if (!needle) return true;
-      return [
-        source.name,
-        source.id,
-        source.connector_type,
-        source.worker,
-        source.status,
-      ].some((value) => value.toLowerCase().includes(needle));
-    });
-  }, [query, sources, statusFilter]);
+  const filteredSources = useMemo(
+    () => filterSources(sources, query, statusFilter),
+    [query, sources, statusFilter],
+  );
 
   const statusCounts = useMemo(() => {
     const counts = new Map<SourceStatus, number>();

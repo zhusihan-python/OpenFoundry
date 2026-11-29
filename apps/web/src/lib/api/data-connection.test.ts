@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { dataConnection, type Source } from './data-connection';
+import { dataConnection, filterSources, type Source } from './data-connection';
 
 /**
  * Bodies answered by connector-management-service for
@@ -70,6 +70,32 @@ describe('listSources', () => {
     expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe(
       '/api/v1/data-connection/sources?page=1&per_page=100',
     );
+  });
+});
+
+describe('filterSources', () => {
+  it('answers no match for a search on a source that has no worker', () => {
+    expect(filterSources([CAPTURED_ORDER_SOURCE], 'zzz', 'all')).toEqual([]);
+  });
+
+  it('finds a source without worker by name, id, connector type and status whatever the case', () => {
+    const source = CAPTURED_ORDER_SOURCE;
+    const queries = ['orders', '  Orders ', source.id.slice(0, 8).toUpperCase(), 'Postgre', 'CONNECTED'];
+
+    for (const query of queries) {
+      expect(filterSources([source], query, 'all')).toEqual([source]);
+    }
+  });
+
+  it('still searches the worker of a source that has one', () => {
+    const agent = { ...CAPTURED_ORDER_SOURCE, worker: 'agent' as const };
+
+    expect(filterSources([agent, CAPTURED_ORDER_SOURCE], 'Agent', 'all')).toEqual([agent]);
+  });
+
+  it('keeps the status filter ahead of the search', () => {
+    expect(filterSources([CAPTURED_ORDER_SOURCE], '', 'draft')).toEqual([]);
+    expect(filterSources([CAPTURED_ORDER_SOURCE], 'orders', 'draft')).toEqual([]);
   });
 });
 
