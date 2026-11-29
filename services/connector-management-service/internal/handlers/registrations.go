@@ -27,10 +27,12 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	authmw "github.com/openfoundry/openfoundry-go/libs/auth-middleware"
 	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/adapters"
 	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/domain"
 	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/models"
 	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/repo"
+	cmruntime "github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/runtime"
 	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/workers"
 )
 
@@ -455,7 +457,7 @@ func (h *Handlers) QueryRegistration(w http.ResponseWriter, r *http.Request) {
 	if r.Body != nil && json.NewDecoder(r.Body).Decode(&body) == nil && body.Limit != nil {
 		limit = *body.Limit
 	}
-	response, ok := queryRegistrationRows(w, c, reg, limit)
+	response, ok := h.queryRegistrationJSON(w, r, c, reg, limit)
 	if !ok {
 		return
 	}
@@ -507,6 +509,8 @@ func (h *Handlers) QueryRegistrationArrow(w http.ResponseWriter, r *http.Request
 		writeJSONErr(w, http.StatusNotFound, "connection not found")
 		return
 	}
+	// The IPC answer reads inline sample rows only: a source table is read by
+	// the JSON entry point alone.
 	query, ok := queryRegistrationRows(w, c, reg, limit)
 	if !ok {
 		return
@@ -522,14 +526,25 @@ func (h *Handlers) QueryRegistrationArrow(w http.ResponseWriter, r *http.Request
 }
 
 // errRegistrationNoInline is returned for a registered selector whose source
-// config carries no readable rows. The query surface only reads inline sample
-// rows, so there is nothing truthful to answer: neither a fabricated row nor
-// a successful empty table (that is reserved for an explicit empty array).
+// config carries no readable inline rows. It is all the Arrow IPC entry point
+// reads; for the JSON entry point it also covers a source that is not a
+// configured PostgreSQL table. Neither a fabricated row nor a successful
+// empty table is an answer (that is reserved for an explicit empty array).
 var errRegistrationNoInline = errors.New("registration query has no readable inline data")
 
-// queryRegistrationRows is the shared body of both query entry points: it
-// answers the 501 itself and reports whether the caller still has to write a
-// body.
+// errRegistrationNotTableSelector is returned for a registration whose
+// selector does not designate the table its PostgreSQL source is configured
+// to read. Bulk registration accepts any selector, so this is where a
+// selector that names some other table stops.
+var errRegistrationNotTableSelector = errors.New("registration selector does not name the configured PostgreSQL table")
+
+// errRegistrationEndpointUnusable reports a table-sync endpoint the service
+// cannot use. The endpoint validator's wording names the configured host, so
+// it is not relayed to the caller.
+var errRegistrationEndpointUnusable = errors.New("table query endpoint is not configured or not allowed by egress policy")
+
+// queryRegistrationRows is the inline reader: it answers the 501 itself and
+// reports whether the caller still has to write a body.
 func queryRegistrationRows(w http.ResponseWriter, c *models.Connection, reg *models.ConnectionRegistration, limit int) (models.VirtualTableQueryResponse, bool) {
 	query, err := virtualTableQueryFromConfig(c, reg, limit)
 	if err != nil {
@@ -539,17 +554,113 @@ func queryRegistrationRows(w http.ResponseWriter, c *models.Connection, reg *mod
 	return query, true
 }
 
-func virtualTableQueryFromConfig(c *models.Connection, reg *models.ConnectionRegistration, limit int) (models.VirtualTableQueryResponse, error) {
+// queryRegistrationJSON is the body of the JSON entry point: the inline
+// sample rows answer first, and a selector without them is read from the
+// source's configured PostgreSQL table.
+func (h *Handlers) queryRegistrationJSON(w http.ResponseWriter, r *http.Request, c *models.Connection, reg *models.ConnectionRegistration, limit int) (models.VirtualTableQueryResponse, bool) {
+	if query, err := virtualTableQueryFromConfig(c, reg, limit); err == nil {
+		return query, true
+	}
+	// The entry point already established the caller's claims through
+	// sourceForClaims; the tenant is what scopes the credential lookup.
+	claims, ok := authmw.FromContext(r.Context())
+	if !ok {
+		writeJSONErr(w, http.StatusUnauthorized, "authentication required")
+		return models.VirtualTableQueryResponse{}, false
+	}
+	query, err := h.virtualTableQueryFromPostgresTable(r.Context(), claims, c, reg, limit)
+	if err != nil {
+		// A registration this source cannot answer keeps the query surface's
+		// 501; a table it should answer but cannot reach is an upstream failure.
+		status := http.StatusBadGateway
+		if errors.Is(err, errRegistrationNoInline) || errors.Is(err, errRegistrationNotTableSelector) {
+			status = http.StatusNotImplemented
+		}
+		writeJSONErr(w, status, err.Error())
+		return models.VirtualTableQueryResponse{}, false
+	}
+	return query, true
+}
+
+// clampQueryLimit is the row limit range of both query entry points.
+func clampQueryLimit(limit int) int {
 	if limit < 1 {
-		limit = 1
+		return 1
 	}
 	if limit > 500 {
-		limit = 500
+		return 500
 	}
-	rows, entry, ok := rowsForSelector(c.Config, reg.Selector, limit)
+	return limit
+}
+
+func virtualTableQueryFromConfig(c *models.Connection, reg *models.ConnectionRegistration, limit int) (models.VirtualTableQueryResponse, error) {
+	rows, entry, ok := rowsForSelector(c.Config, reg.Selector, clampQueryLimit(limit))
 	if !ok {
 		return models.VirtualTableQueryResponse{}, errRegistrationNoInline
 	}
+	return virtualTableQueryResponse(c, reg, rows, entry, "go_inline"), nil
+}
+
+// virtualTableQueryFromPostgresTable reads the one table a PostgreSQL source
+// is configured with (sync.postgres_table), over the service's table-sync
+// endpoint and with the source's bound credential inside the caller's
+// tenant — the same endpoint, egress policy and credential as its batch
+// snapshot. The table never comes from the selector: a selector only has to
+// designate it, as its qualified name or as one this source exposes for it.
+func (h *Handlers) virtualTableQueryFromPostgresTable(ctx context.Context, claims *authmw.Claims, c *models.Connection, reg *models.ConnectionRegistration, limit int) (models.VirtualTableQueryResponse, error) {
+	switch connectorTypeKey(c.ConnectorType) {
+	case "postgresql", "postgres":
+	default:
+		return models.VirtualTableQueryResponse{}, errRegistrationNoInline
+	}
+	table, err := models.ParsePostgresSnapshotSource(c.Config)
+	if err != nil || table == nil {
+		return models.VirtualTableQueryResponse{}, errRegistrationNoInline
+	}
+	if !postgresSelectorNamesTable(c, *table, reg.Selector) {
+		return models.VirtualTableQueryResponse{}, errRegistrationNotTableSelector
+	}
+	// A missing, malformed or blocked endpoint is one condition to the caller.
+	endpoint, err := cmruntime.PostgresEndpoint(h.Config.PostgresSyncEndpoint, h.Config.AllowedEgressHosts, h.Config.AllowPrivateNetworkEgress)
+	if err != nil {
+		return models.VirtualTableQueryResponse{}, errRegistrationEndpointUnusable
+	}
+	user, password, err := h.tableSourceLogin(ctx, c, tenantFromClaims(claims))
+	if err != nil {
+		return models.VirtualTableQueryResponse{}, err
+	}
+	rows, err := cmruntime.QueryPostgresTable(ctx, cmruntime.TableQueryOptions{
+		TableSnapshotOptions: cmruntime.TableSnapshotOptions{Endpoint: endpoint, Table: *table, User: user, Password: password, AllowPrivateNetworks: h.Config.AllowPrivateNetworkEgress},
+		Limit:                clampQueryLimit(limit),
+	})
+	if err != nil {
+		return models.VirtualTableQueryResponse{}, err
+	}
+	return virtualTableQueryResponse(c, reg, rows, nil, "go_postgres"), nil
+}
+
+// postgresSelectorNamesTable reports whether selector designates the table a
+// PostgreSQL source is configured to read: exactly its qualified
+// schema.name, or one of the selectors the source's discovery exposes for it
+// (the source name when no collection is configured). Matching is by exact
+// string; a selector is never parsed as SQL.
+func postgresSelectorNamesTable(c *models.Connection, table models.SnapshotTable, selector string) bool {
+	if selector == table.Schema+"."+table.Name {
+		return true
+	}
+	for _, d := range discoverConnectionSources(c) {
+		if d.Selector == selector {
+			return true
+		}
+	}
+	return false
+}
+
+// virtualTableQueryResponse is the JSON answer of a registration query for
+// either reader: the columns inferred from the rows, the registration's
+// stored source signature or else the digest of the rows returned, and the
+// reader that produced them.
+func virtualTableQueryResponse(c *models.Connection, reg *models.ConnectionRegistration, rows []json.RawMessage, entry map[string]any, adapter string) models.VirtualTableQueryResponse {
 	columns := columnsForRows(rows)
 	if len(rows) == 0 {
 		// An explicitly empty table has no rows to infer from: the entry that
@@ -563,8 +674,8 @@ func virtualTableQueryFromConfig(c *models.Connection, reg *models.ConnectionReg
 		value := fmt.Sprintf("sha256:%x", digest[:])
 		sig = &value
 	}
-	meta := json.RawMessage(fmt.Sprintf(`{"connection_type":%q,"adapter":"go_inline"}`, c.ConnectorType))
-	return models.VirtualTableQueryResponse{Selector: reg.Selector, Mode: reg.RegistrationMode, Columns: columns, RowCount: len(rows), Rows: rows, SourceSignature: sig, Metadata: meta}, nil
+	meta := json.RawMessage(fmt.Sprintf(`{"connection_type":%q,"adapter":%q}`, c.ConnectorType, adapter))
+	return models.VirtualTableQueryResponse{Selector: reg.Selector, Mode: reg.RegistrationMode, Columns: columns, RowCount: len(rows), Rows: rows, SourceSignature: sig, Metadata: meta}
 }
 
 // rowsForSelector returns the inline rows configured for selector, capped at
