@@ -22,6 +22,37 @@ import (
 // single-table source, handing out that table's registration id and
 // foundry-vended query route under a name that was never registered.
 // Real-HTTP proof: iceberg_loadtable_match_http_pg_test.go.
+// assertIcebergNotFound checks the Iceberg REST error for a missing object:
+// 404 with the nested code/type/message, and nothing that names a
+// registration or a query route. The type follows what is missing: a table
+// in an existing namespace is NoSuchTableException (Iceberg REST v1), a
+// namespace NoSuchNamespaceException.
+func assertIcebergNotFound(t *testing.T, status int, body []byte, kind, value string, registered ...uuid.UUID) {
+	t.Helper()
+	require.Equal(t, http.StatusNotFound, status, "%s %q: %s", kind, value, string(body))
+	var got struct {
+		Error struct {
+			Code    int    `json:"code"`
+			Type    string `json:"type"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	require.NoError(t, json.Unmarshal(body, &got), string(body))
+	wantType := "NoSuchNamespaceException"
+	if kind == "table" {
+		wantType = "NoSuchTableException"
+	}
+	assert.Equal(t, 404, got.Error.Code)
+	assert.Equal(t, wantType, got.Error.Type)
+	assert.Equal(t, fmt.Sprintf("%s '%s' not found", kind, value), got.Error.Message)
+	for _, absent := range []string{"foundry-vended", "/registrations/"} {
+		assert.NotContains(t, string(body), absent, "404 for %s %q must not carry %q", kind, value, absent)
+	}
+	for _, id := range registered {
+		assert.NotContains(t, string(body), id.String(), "404 for %s %q must not name a registration", kind, value)
+	}
+}
+
 func TestIcebergLoadTableMatchesExactTableName(t *testing.T) {
 	owner := uuid.New()
 	store := newFakeStore(owner)
@@ -35,11 +66,17 @@ func TestIcebergLoadTableMatchesExactTableName(t *testing.T) {
 		require.NoError(t, err)
 		return reg.ID
 	}
-	load := func(table string) *httptest.ResponseRecorder {
-		req := withRouteParam(withRouteParam(authedReq(http.MethodGet, "/iceberg/v1/namespaces/pg/tables/"+table, ``, owner), "namespace", "pg"), "table", table)
+	serve := func(handler func(http.ResponseWriter, *http.Request), params map[string]string) *httptest.ResponseRecorder {
+		req := authedReq(http.MethodGet, "/iceberg/v1/", ``, owner)
+		for key, value := range params {
+			req = withRouteParam(req, key, value)
+		}
 		rec := httptest.NewRecorder()
-		h.IcebergLoadTable(rec, req)
+		handler(rec, req)
 		return rec
+	}
+	load := func(table string) *httptest.ResponseRecorder {
+		return serve(h.IcebergLoadTable, map[string]string{"namespace": "pg", "table": table})
 	}
 	type loadTable struct {
 		Config struct {
@@ -59,14 +96,7 @@ func TestIcebergLoadTableMatchesExactTableName(t *testing.T) {
 	assertNotFound := func(t *testing.T, table string, registered ...uuid.UUID) {
 		t.Helper()
 		rec := load(table)
-		require.Equal(t, http.StatusNotFound, rec.Code, "unknown table %q: %s", table, rec.Body.String())
-		assert.Contains(t, rec.Body.String(), "table '"+table+"' not found")
-		for _, absent := range []string{"foundry-vended", "/registrations/"} {
-			assert.NotContains(t, rec.Body.String(), absent, "404 for %q must not carry %q", table, absent)
-		}
-		for _, id := range registered {
-			assert.NotContains(t, rec.Body.String(), id.String(), "404 for %q must not name a registration", table)
-		}
+		assertIcebergNotFound(t, rec.Code, rec.Body.Bytes(), "table", table, registered...)
 	}
 
 	orders := register("public.orders")
@@ -86,5 +116,19 @@ func TestIcebergLoadTableMatchesExactTableName(t *testing.T) {
 	t.Run("two registrations do not answer an unknown name", func(t *testing.T) {
 		assertNotFound(t, "public.orders_typo", orders, archive)
 		assertNotFound(t, "no_such_table", orders, archive)
+	})
+	t.Run("a missing namespace is NoSuchNamespaceException on every entry point", func(t *testing.T) {
+		const missing = "no_such_namespace"
+		for _, entry := range []struct {
+			params map[string]string
+			handle func(http.ResponseWriter, *http.Request)
+		}{
+			{map[string]string{"namespace": missing}, h.IcebergGetNamespace},
+			{map[string]string{"namespace": missing}, h.IcebergListTables},
+			{map[string]string{"namespace": missing, "table": "public.orders"}, h.IcebergLoadTable},
+		} {
+			rec := serve(entry.handle, entry.params)
+			assertIcebergNotFound(t, rec.Code, rec.Body.Bytes(), "namespace", missing, orders, archive)
+		}
 	})
 }
