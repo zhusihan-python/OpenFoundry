@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("order_fixture", HERE.parent / "data-integration-wp2-3/orders.py")
@@ -49,6 +50,146 @@ def verified_tls():
 
 def replace_orders(records):
     sql("BEGIN; DELETE FROM ONLY sales.orders; INSERT INTO sales.orders SELECT * FROM json_populate_recordset(NULL::sales.orders, :'records'); COMMIT;", records=records)
+
+
+# WP1.7, PostgreSQL alone: the registration JSON query reads the configured table itself. MySQL
+# reuses main() with its own backend, which carries neither of the two acceptance functions below.
+# The row statement the connector service sends for a registration query: the parent table alone,
+# in primary-key order, with the byte bound and the row limit as bind parameters.
+REGISTRATION_QUERY = ('SELECT CASE WHEN octet_length(row_to_json(src.*)::text) < $1 '
+                      'THEN row_to_json(src.*)::text END FROM ONLY "sales"."orders" AS src '
+                      'ORDER BY "src"."order_id" LIMIT $2')
+REGISTRATION_MODE = "zero_copy"
+NO_INLINE = {"error": "registration query has no readable inline data"}
+
+
+def registration(p1, source_id, registration_id, body=None, token=None, arrow=None):
+    """One registration query through the connector API: the JSON entry, or the Arrow route."""
+    path = fixture.DC + f"/sources/{source_id}/registrations/{registration_id}/query" + ("/arrow" if arrow else "")
+    return p1.http("connector", path, method="POST", token=token, payload=body, headers={"Accept":arrow} if arrow else None)
+
+
+def register(api, source_id, selector, token):
+    """Register a selector on a source the way bulk registration accepts any of them."""
+    return api("POST", f"/sources/{source_id}/registrations/bulk", token, {"registrations":[
+        {"selector":selector,"registration_mode":REGISTRATION_MODE}]}).body["created"][0]["id"]
+
+
+def reader_rows():
+    """The order rows the read-only role sees, parent table alone, as the connector returns them."""
+    return [dict(order_id=order_id, amount_cents=int(cents), batch=batch) for order_id, cents, batch in
+            (line.split("|") for line in sql("SELECT order_id||'|'||amount_cents||'|'||batch FROM ONLY sales.orders ORDER BY order_id",
+                                             "orders_reader").splitlines())]
+
+
+def log_statements(enable):
+    """Log every statement with its role and bind parameters on the source, or stop doing so."""
+    settings = ("ALTER SYSTEM SET log_statement = 'all'; ALTER SYSTEM SET log_line_prefix = '%m [%p] %u@%d ';"
+                if enable else "ALTER SYSTEM RESET log_statement; ALTER SYSTEM RESET log_line_prefix;")
+    sql(settings + "SELECT pg_reload_conf();")
+
+
+def source_log():
+    result = subprocess.run(["docker", "logs", os.environ["WP25_DB_CONTAINER"]], capture_output=True, text=True, timeout=30)
+    return result.stdout + result.stderr
+
+
+def logged_parameters(log):
+    """The parameters each service-side registration query bound, in the order the source logged them."""
+    lines = [line for line in log.splitlines() if "orders_reader@orders" in line]
+    return [lines[i + 1].split("parameters: ")[1] for i in range(len(lines) - 1)
+            if lines[i].endswith(REGISTRATION_QUERY) and "DETAIL:  parameters:" in lines[i + 1]]
+
+
+def between(log, first, second):
+    """The part of the source log between two marker statements."""
+    return log.split("SELECT '" + first + "'")[1].split("SELECT '" + second + "'")[0]
+
+
+def registration_json(state, report, check, api, p1, sql, source, owner, other, reader):
+    """The answer is compared with the samples still in the source and with the read-only role either
+    side of one source update. The source's own statement log shows the statement, the limit it bound,
+    and who never reached it. The log excerpt is kept beside the report."""
+    def marker(tag):
+        sql("SELECT '"+tag+"'")
+    last = {}
+    def query(registration_id, body=None, token=None, arrow=None):
+        """The owner's registration query on this source, unless the caller is named."""
+        last["res"] = res = registration(p1, source, registration_id, body, token or owner, arrow)
+        return res
+    def checked(label, condition):
+        # A failure carries the last response looked at, so the run directory shows what came back.
+        check(label + ("" if condition else f" :: last response {last['res'].status} {last['res'].body}"), condition)
+    samples, reg = fixture.SAMPLES[1], register(api, source, "sales.orders", owner)
+    log_statements(True)
+    for _ in range(100):
+        sql("SELECT 'wp17-log-on'")
+        if "SELECT 'wp17-log-on'" in (log := source_log()):
+            break
+        time.sleep(0.1)
+    logged = len(log.splitlines())
+    q1 = query(reg, {"limit":100})
+    checked("registration json answers the sampled table",
+          q1.status==200 and q1.body["rows"]==samples and all(type(r["amount_cents"]) is int for r in q1.body["rows"]))
+    checked("registration json keeps its answer shape",
+          q1.body["selector"]=="sales.orders" and q1.body["mode"]==REGISTRATION_MODE and q1.body["columns"]==["amount_cents","batch","order_id"] and
+          q1.body["row_count"]==len(samples) and q1.body["source_signature"]=="sha256:"+hashlib.sha256(
+              json.dumps(samples,separators=(",",":")).encode()).hexdigest() and
+          q1.body["metadata"]=={"connection_type":CONNECTOR,"adapter":"go_postgres"})
+    checked("registration json reads the parent table alone, as the read-only role does",
+          q1.body["rows"]==reader_rows() and sql("SELECT count(*) FROM sales.orders", "orders_reader")==str(len(samples)+1))
+    checked("registration json defaults to ten rows", query(reg).body["rows"]==samples)
+    checked("registration json clamps its limit to one row",
+          query(reg, {"limit":0}).body["rows"]==samples[:1] and query(reg, {"limit":1}).body["rows"]==samples[:1])
+    checked("registration json never pads to a limit above the clamp", query(reg, {"limit":1000000}).body["rows"]==samples)
+    checked("registration json matches the read-only role before the update", query(reg, {"limit":100}).body["rows"]==reader_rows())
+    checked("one source update moves order 0023 to 9999 cents", sql(
+        "UPDATE sales.orders SET amount_cents = 9999 WHERE order_id = '0023' RETURNING 'updated|'||order_id||'|'||amount_cents")=="updated|0023|9999")
+    q2 = query(reg, {"limit":100})
+    checked("the same request reads the update and matches the read-only role after it",
+          q2.status==200 and q2.body["rows"]==reader_rows() and [r["amount_cents"] for r in q2.body["rows"]]==[1742,9999] and
+          q2.body["source_signature"]!=q1.body["source_signature"])
+    sql("UPDATE ONLY sales.orders SET amount_cents = 9321 WHERE order_id = '0023'")
+    marker("wp17-ipc-before")
+    ipc = query(reg, {"limit":100}, arrow="application/vnd.apache.arrow.stream")
+    marker("wp17-ipc-after")
+    checked("arrow ipc keeps reading inline rows only", ipc.status==501 and ipc.body==NO_INLINE)
+    checked("arrow route with Accept: application/json is the json query",
+          query(reg, {"limit":100}, arrow="application/json").body["rows"]==samples)
+    for selector in ("sales.order_history", "public.orders", "SALES.ORDERS"):
+        refused = query(register(api, source, selector, owner), {"limit":100})
+        checked("registration json refuses selector "+selector, refused.status==501 and
+              refused.body=={"error":"registration selector does not name the configured PostgreSQL table"})
+    checked("registration json accepts the name discovery exposes",
+          [s["selector"] for s in api("POST", f"/sources/{source}/registrations/discover").body["sources"]]==["orders"] and
+          query(register(api, source, "orders", owner), {"limit":100}).body["rows"]==samples)
+    marker("wp17-denied-before")
+    for token, who in ((other,"another platform tenant"),(reader,"an organization member without the management grant")):
+        checked("registration json denies "+who, query(reg, {"limit":100}, token).status in (403,404))
+    marker("wp17-denied-after")
+    log_statements(False)
+    log = "\n".join(source_log().splitlines()[logged:]) + "\n"
+    (state/"registration-query-source.log").write_text(log)
+    ran = [line for line in log.splitlines() if "orders_reader@orders" in line]
+    checked("registration json ran a read-only transaction, the locked table and the parameterized statement on the source",
+          any("statement: begin isolation level repeatable read read only" in line for line in ran) and
+          any('statement: LOCK TABLE ONLY "sales"."orders" IN ACCESS SHARE MODE' in line for line in ran) and
+          any(line.endswith(REGISTRATION_QUERY) for line in ran))
+    checked("the source logged each bound limit: 100 as asked, default 10, never below 1, never above 500", logged_parameters(log)==[
+        "$1 = '8388608', $2 = '"+limit+"'" for limit in ("100","10","1","1","500","100","100","100","100")])
+    checked("arrow ipc and denied callers never reached the source", all(
+        "orders_reader@orders" not in between(log, before, after) for before, after in (
+            ("wp17-ipc-before","wp17-ipc-after"),("wp17-denied-before","wp17-denied-after"))))
+    report["registration_query"] = dict(registration=reg, mode=REGISTRATION_MODE, source_log="registration-query-source.log")
+
+
+def registration_json_unreadable(api, p1, check, source, token, password):
+    """The same query on a source whose database role cannot read its table: an upstream failure
+    that names neither the role, the host nor the password."""
+    unreadable = registration(p1, source, register(api, source, "sales.orders", token), {"limit":100}, token)
+    check("registration json reports an unreadable source table without its role or host",
+          unreadable.status==502 and set(unreadable.body)=={"error"} and
+          not any(part in unreadable.body["error"] for part in ("other_reader","orders-db",password)))
 
 
 def main(state, backend):
@@ -120,10 +261,15 @@ def main(state, backend):
         report["snapshots"].append(dict(version=version,transaction=txn,sync_run=run["id"],file_id=file["id"],sha256=hashlib.sha256(data).hexdigest()))
     first,second = report["snapshots"]
     check("two distinct versions published",first["version"]<second["version"])
+    # The registration JSON reader is PostgreSQL's alone: only its backend carries the acceptance.
+    if (acceptance := getattr(backend, "registration_json", None)) is not None:
+        acceptance(state, report, check, api, p1, sql, src, owner, other, reader)
     produced,file_id,response,expected=fixture.verify_pinned_output(state,p1,graph,reader,raw,out,first,check,report)
     foreign=p1.create_dataset(other,"other-orders","json")["id"]
     foreign_src,foreign_sync=new_sync(other,"other_reader",os.environ["WP25_OTHER_PASSWORD"],foreign)
     check("other source connection test denied the actual table",api("POST",f"/sources/{foreign_src}/test-connection",other).body["success"] is False)
+    if (acceptance := getattr(backend, "registration_json_unreadable", None)) is not None:
+        acceptance(api, p1, check, foreign_src, other, os.environ["WP25_OTHER_PASSWORD"])
     graph.TOKEN=other
     prior=graph.list_versions(foreign)
     denied=p1.run_sync(other,foreign_sync)

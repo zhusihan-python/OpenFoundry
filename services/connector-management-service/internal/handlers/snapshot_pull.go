@@ -143,22 +143,33 @@ func (h *Handlers) pullTableSnapshot(ctx context.Context, conn *models.Connectio
 	if err != nil {
 		return nil, err
 	}
+	user, password, err := h.tableSourceLogin(ctx, conn, tenant)
+	if err != nil {
+		return nil, err
+	}
+	return fetch(ctx, cmruntime.TableSnapshotOptions{Endpoint: endpoint, Table: *table, AllowPrivateNetworks: h.Config.AllowPrivateNetworkEgress, User: user, Password: password, BeforeRead: beforeRead})
+}
+
+// tableSourceLogin decrypts the password credential bound to a table source,
+// inside the caller's tenant. It is the only way a table read, scheduled or
+// interactive, obtains a source login.
+func (h *Handlers) tableSourceLogin(ctx context.Context, conn *models.Connection, tenant repo.Tenant) (string, string, error) {
 	ciphertext, err := h.Repo.GetSourceCredentialCiphertext(ctx, conn.ID, tenant, "password")
 	if err != nil || len(ciphertext) == 0 {
-		return nil, errors.New("table source password credential unavailable")
+		return "", "", errors.New("table source password credential unavailable")
 	}
 	raw, err := domain.DecryptCredential(h.Config.CredentialKey, ciphertext)
 	if err != nil {
-		return nil, errors.New("table source credential could not be decrypted")
+		return "", "", errors.New("table source credential could not be decrypted")
 	}
 	var login struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
 	}
 	if json.Unmarshal(raw, &login) != nil || login.Username == "" || login.Password == "" {
-		return nil, errors.New("table source credential requires username and password")
+		return "", "", errors.New("table source credential requires username and password")
 	}
-	return fetch(ctx, cmruntime.TableSnapshotOptions{Endpoint: endpoint, Table: *table, AllowPrivateNetworks: h.Config.AllowPrivateNetworkEgress, User: login.Username, Password: login.Password, BeforeRead: beforeRead})
+	return login.Username, login.Password, nil
 }
 
 func (h *Handlers) tableSource(conn *models.Connection) (*models.SnapshotTable, string, error) {
