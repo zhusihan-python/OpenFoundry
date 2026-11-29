@@ -546,11 +546,16 @@ func virtualTableQueryFromConfig(c *models.Connection, reg *models.ConnectionReg
 	if limit > 500 {
 		limit = 500
 	}
-	rows, ok := rowsForSelector(c.Config, reg.Selector, limit)
+	rows, entry, ok := rowsForSelector(c.Config, reg.Selector, limit)
 	if !ok {
 		return models.VirtualTableQueryResponse{}, errRegistrationNoInline
 	}
 	columns := columnsForRows(rows)
+	if len(rows) == 0 {
+		// An explicitly empty table has no rows to infer from: the entry that
+		// provided its rows array may declare the columns instead.
+		columns = declaredColumns(entry["columns"])
+	}
 	sig := reg.LastSourceSignature
 	if sig == nil {
 		b, _ := json.Marshal(rows)
@@ -563,9 +568,10 @@ func virtualTableQueryFromConfig(c *models.Connection, reg *models.ConnectionReg
 }
 
 // rowsForSelector returns the inline rows configured for selector, capped at
-// limit. ok is false when no config entry for the selector carries a rows
-// array; it is true for an explicitly empty one.
-func rowsForSelector(config json.RawMessage, selector string, limit int) ([]json.RawMessage, bool) {
+// limit, and the config entry that provided them. ok is false when no config
+// entry for the selector carries a rows array; it is true for an explicitly
+// empty one.
+func rowsForSelector(config json.RawMessage, selector string, limit int) ([]json.RawMessage, map[string]any, bool) {
 	var cfg map[string]json.RawMessage
 	_ = json.Unmarshal(config, &cfg)
 	for _, key := range []string{"tables", "datasets", "iceberg_tables", "delta_tables", "topics", "streams", "entities", "objects"} {
@@ -584,12 +590,12 @@ func rowsForSelector(config json.RawMessage, selector string, limit int) ([]json
 			}
 			for _, rowKey := range []string{"sample_rows", "rows", "records", "messages"} {
 				if rows, ok := rawRows(entry[rowKey], limit); ok {
-					return rows, true
+					return rows, entry, true
 				}
 			}
 		}
 	}
-	return nil, false
+	return nil, nil, false
 }
 
 func rawRows(value any, limit int) ([]json.RawMessage, bool) {
@@ -611,7 +617,8 @@ func rawRows(value any, limit int) ([]json.RawMessage, bool) {
 // columnsForRows names the columns of a non-empty result: the union of the
 // keys of its rows, in ascending string order so that the same rows read the
 // same way always carry the same fields, in the JSON answer and in the Arrow
-// schema alike. An empty result keeps the fixed fallback pair.
+// schema alike. An empty result has nothing to infer from and keeps the
+// fallback pair.
 func columnsForRows(rows []json.RawMessage) []string {
 	seen := map[string]bool{}
 	cols := []string{}
@@ -628,10 +635,43 @@ func columnsForRows(rows []json.RawMessage) []string {
 		}
 	}
 	if len(cols) == 0 {
-		return []string{"selector", "row_number"}
+		return fallbackColumns()
 	}
 	slices.Sort(cols)
 	return cols
+}
+
+// declaredColumns reads the column declaration of an explicitly empty table
+// off the config entry that provided its rows array: a non-empty array of
+// objects, each with a name that is not blank, kept verbatim and in order and
+// unique by exact name. A declaration that is missing or malformed anywhere
+// keeps the fallback pair as a whole. Only name is consumed.
+func declaredColumns(declaration any) []string {
+	items, ok := declaration.([]any)
+	if !ok || len(items) == 0 {
+		return fallbackColumns()
+	}
+	seen := map[string]bool{}
+	cols := make([]string, 0, len(items))
+	for _, item := range items {
+		obj, ok := item.(map[string]any)
+		if !ok {
+			return fallbackColumns()
+		}
+		name, ok := obj["name"].(string)
+		if !ok || strings.TrimSpace(name) == "" || seen[name] {
+			return fallbackColumns()
+		}
+		seen[name] = true
+		cols = append(cols, name)
+	}
+	return cols
+}
+
+// fallbackColumns is the fixed pair answered when a result's columns can be
+// neither inferred nor declared.
+func fallbackColumns() []string {
+	return []string{"selector", "row_number"}
 }
 
 func materializeArrowStream(columns []string, rows []json.RawMessage) ([]byte, error) {

@@ -60,11 +60,23 @@ var vteColumns = [][]string{
 // registrations up by selector. public.missing is deliberately absent from
 // vteQueryConfig: bulk registration accepts it, so its rows can never be
 // read from the source config.
-var vteSelectors = []string{"public.orders", "public.empty", "public.no_rows", "public.bad_rows", "public.null_rows", "public.big", "public.missing"}
+var vteSelectors = []string{
+	"public.orders", "public.empty", "public.no_rows", "public.bad_rows", "public.null_rows", "public.big", "public.missing",
+	"public.empty_declared", "public.empty_columns_empty", "public.empty_columns_item_not_object",
+	"public.empty_columns_no_name", "public.empty_columns_blank_name", "public.empty_columns_duplicate",
+	"public.empty_columns_not_array", "public.empty_columns_null", "public.picked_rows_first",
+	"public.picked_with_rows_only", "public.picked_cross_collection", "public.declared_nonempty",
+	"public.no_rows_declared",
+}
+
+// vteFallbackColumns is the fixed pair an explicitly empty table answers
+// when its config entry declares no usable columns.
+var vteFallbackColumns = []string{"selector", "row_number"}
 
 // vteQueryConfig is the source config behind the matrix: a populated table,
-// an explicitly empty one, a table past the row clamp, and three entries that
-// carry no readable rows (no rows key, a non-array rows value, and a null one).
+// an explicitly empty one, a table past the row clamp, three entries that
+// carry no readable rows (no rows key, a non-array rows value, and a null
+// one), and the column-definition cases for explicitly empty tables.
 func vteQueryConfig() json.RawMessage {
 	var sb strings.Builder
 	sb.WriteString(`{"tables":[
@@ -73,6 +85,21 @@ func vteQueryConfig() json.RawMessage {
 {"selector":"public.no_rows"},
 {"selector":"public.bad_rows","sample_rows":{"not":"an array"}},
 {"selector":"public.null_rows","sample_rows":null},
+{"selector":"public.empty_declared","sample_rows":[],"columns":[{"name":"zeta","type":"long"},{"name":"alpha","type":"utf8"},{"name":" mid ","type":"utf8"}]},
+{"selector":"public.empty_columns_empty","sample_rows":[],"columns":[]},
+{"selector":"public.empty_columns_item_not_object","sample_rows":[],"columns":["alpha"]},
+{"selector":"public.empty_columns_no_name","sample_rows":[],"columns":[{"type":"utf8"}]},
+{"selector":"public.empty_columns_blank_name","sample_rows":[],"columns":[{"name":"  ","type":"utf8"}]},
+{"selector":"public.empty_columns_duplicate","sample_rows":[],"columns":[{"name":"alpha"},{"name":"beta"},{"name":"alpha"}]},
+{"selector":"public.empty_columns_not_array","sample_rows":[],"columns":{"name":"alpha"}},
+{"selector":"public.empty_columns_null","sample_rows":[],"columns":null},
+{"selector":"public.picked_rows_first","sample_rows":[],"columns":[{"name":"first"}]},
+{"selector":"public.picked_rows_first","sample_rows":[],"columns":[{"name":"second"}]},
+{"selector":"public.picked_with_rows_only","columns":[{"name":"declared_without_rows"}]},
+{"selector":"public.picked_with_rows_only","sample_rows":[],"columns":[{"name":"with_rows"}]},
+{"selector":"public.declared_nonempty","sample_rows":[{"b":2,"a":1}],"columns":[{"name":"zzz"}]},
+{"selector":"public.no_rows_declared","columns":[{"name":"never_read"}]},
+{"selector":"public.picked_cross_collection","columns":[{"name":"from_tables"}]},
 {"selector":"public.big","sample_rows":[`)
 	for i := 0; i < vteBigRows; i++ {
 		if i > 0 {
@@ -80,7 +107,8 @@ func vteQueryConfig() json.RawMessage {
 		}
 		fmt.Fprintf(&sb, `{"n":%d}`, i)
 	}
-	sb.WriteString(`]}]}`)
+	sb.WriteString(`]}],
+"datasets":[{"selector":"public.picked_cross_collection","sample_rows":[],"columns":[{"name":"from_datasets"}]}]}`)
 	return json.RawMessage(sb.String())
 }
 
@@ -298,7 +326,38 @@ func vteAssertQueryContract(t *testing.T, post vtePoster, ids map[string]uuid.UU
 			}
 		})
 
-		for _, selector := range []string{"public.no_rows", "public.bad_rows", "public.null_rows", "public.missing"} {
+		// An explicitly empty table has no rows to infer columns from. The
+		// config entry that provided its rows array may declare them instead;
+		// a missing or malformed declaration keeps the fallback pair.
+		for _, tc := range []struct {
+			name     string
+			selector string
+			columns  []string
+		}{
+			{"declared names, verbatim and in order", "public.empty_declared", []string{"zeta", "alpha", " mid "}},
+			{"no declaration", "public.empty", vteFallbackColumns},
+			{"empty declaration array", "public.empty_columns_empty", vteFallbackColumns},
+			{"declaration item is not an object", "public.empty_columns_item_not_object", vteFallbackColumns},
+			{"declaration item without a name", "public.empty_columns_no_name", vteFallbackColumns},
+			{"declaration item with a blank name", "public.empty_columns_blank_name", vteFallbackColumns},
+			{"declaration with a duplicate name", "public.empty_columns_duplicate", vteFallbackColumns},
+			{"declaration that is not an array", "public.empty_columns_not_array", vteFallbackColumns},
+			{"null declaration", "public.empty_columns_null", vteFallbackColumns},
+			{"declaration of the first entry that carries rows", "public.picked_rows_first", []string{"first"}},
+			{"declaration of the entry that carries the rows", "public.picked_with_rows_only", []string{"with_rows"}},
+			{"entry selected across collections", "public.picked_cross_collection", []string{"from_datasets"}},
+		} {
+			t.Run("explicit empty table: "+tc.name+"/"+entry, func(t *testing.T) {
+				vteReadStable(t, post, entry, ids[tc.selector].String(), "{}", tc.columns, []map[string]any{}, 3)
+			})
+		}
+
+		t.Run("non-empty table infers its columns from the rows, not a declaration/"+entry, func(t *testing.T) {
+			vteReadStable(t, post, entry, ids["public.declared_nonempty"].String(), "{}", []string{"a", "b"},
+				[]map[string]any{{"a": float64(1), "b": float64(2)}}, 3)
+		})
+
+		for _, selector := range []string{"public.no_rows", "public.bad_rows", "public.null_rows", "public.missing", "public.no_rows_declared"} {
 			t.Run("no readable inline data is 501 "+selector+"/"+entry, func(t *testing.T) {
 				status, _, body := post(entry, ids[selector].String(), "{}", "")
 				assert.Equal(t, http.StatusNotImplemented, status, string(body))
