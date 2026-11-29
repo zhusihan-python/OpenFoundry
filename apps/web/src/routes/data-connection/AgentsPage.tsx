@@ -102,8 +102,7 @@ export function AgentsPage() {
     }
 
     if (sourceResult.status === 'fulfilled') {
-      const payload = sourceResult.value;
-      setSources(payload.data ?? (payload as unknown as { items?: Source[] }).items ?? []);
+      setSources(sourceResult.value);
     } else {
       setSources([]);
       setSourceError(sourceResult.reason instanceof Error ? sourceResult.reason.message : 'Failed to load agent sources');

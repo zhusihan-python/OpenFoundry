@@ -86,12 +86,15 @@ export interface Source {
   updated_at: string;
 }
 
-export interface SourceListResponse {
-  data: Source[];
-  total: number;
-  page: number;
-  per_page: number;
-}
+/**
+ * Wire shape of `GET /data-connection/sources`. The service answers
+ * `models.ListResponse[models.Connection]`: `{ items }` and nothing else — no
+ * total / page / per_page. The older `{ data, total, page, per_page }`
+ * envelope is still read.
+ */
+export type SourceListResponse =
+  | { items: Source[] }
+  | { data: Source[]; total: number; page: number; per_page: number };
 
 export interface CreateSourceRequest {
   name: string;
@@ -373,6 +376,20 @@ function listItems<T>(payload: ApiListEnvelope<T> | T[]): T[] {
   return payload.data ?? payload.items ?? [];
 }
 
+/**
+ * Unwraps a sources list payload (see `SourceListResponse`). Unlike
+ * `listItems`, a payload that is neither envelope is an error rather than an
+ * empty list: "no sources" would pass a broken contract off as an empty tenant.
+ */
+function sourceListItems(payload: unknown): Source[] {
+  if (payload !== null && typeof payload === 'object' && !Array.isArray(payload)) {
+    const { items, data } = payload as { items?: unknown; data?: unknown };
+    if (Array.isArray(items)) return items as Source[];
+    if (Array.isArray(data)) return data as Source[];
+  }
+  throw new Error('Unexpected response from the sources list: expected { items: [...] } or { data: [...] }');
+}
+
 export const dataConnection = {
   // Catalog ----------------------------------------------------------------
   getSourceCapabilities(id: string): Promise<{ capabilities: { native_snapshot_sync: boolean; supports_discovery: boolean; supports_zero_copy: boolean; supports_cdc: boolean } }> {
@@ -387,12 +404,13 @@ export const dataConnection = {
   },
 
   // Sources ----------------------------------------------------------------
-  listSources(params: { page?: number; per_page?: number } = {}): Promise<SourceListResponse> {
+  async listSources(params: { page?: number; per_page?: number } = {}): Promise<Source[]> {
     const search = new URLSearchParams();
     if (params.page) search.set('page', String(params.page));
     if (params.per_page) search.set('per_page', String(params.per_page));
     const query = search.toString();
-    return api.get(`${BASE}/sources${query ? `?${query}` : ''}`);
+    const payload = await api.get<unknown>(`${BASE}/sources${query ? `?${query}` : ''}`);
+    return sourceListItems(payload);
   },
   getSource(id: string): Promise<Source> {
     return api.get(`${BASE}/sources/${id}`);
