@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -607,6 +608,10 @@ func rawRows(value any, limit int) ([]json.RawMessage, bool) {
 	return out, true
 }
 
+// columnsForRows names the columns of a non-empty result: the union of the
+// keys of its rows, in ascending string order so that the same rows read the
+// same way always carry the same fields, in the JSON answer and in the Arrow
+// schema alike. An empty result keeps the fixed fallback pair.
 func columnsForRows(rows []json.RawMessage) []string {
 	seen := map[string]bool{}
 	cols := []string{}
@@ -625,6 +630,7 @@ func columnsForRows(rows []json.RawMessage) []string {
 	if len(cols) == 0 {
 		return []string{"selector", "row_number"}
 	}
+	slices.Sort(cols)
 	return cols
 }
 
