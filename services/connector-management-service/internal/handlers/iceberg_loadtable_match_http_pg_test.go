@@ -90,6 +90,7 @@ func TestIcebergLoadTableExactMatchHTTPAgainstPG(t *testing.T) {
 		{"ltm_two", []table{{"orders", ltmOrdersB}, {"orders_archive", ltmArchiveB}}},
 	}
 	unknown := []string{"orders_typo", "no_such_table"}
+	var allIDs []uuid.UUID // every registration of every source: no 404 may name one
 
 	for _, src := range sources {
 		sourceConfig := map[string]any{"tables": []map[string]any{}}
@@ -118,6 +119,7 @@ func TestIcebergLoadTableExactMatchHTTPAgainstPG(t *testing.T) {
 		ids := map[string]uuid.UUID{}
 		for _, reg := range bulk.Created {
 			ids[reg.Selector] = reg.ID
+			allIDs = append(allIDs, reg.ID)
 		}
 
 		for _, tbl := range src.tables {
@@ -148,15 +150,21 @@ func TestIcebergLoadTableExactMatchHTTPAgainstPG(t *testing.T) {
 		for _, name := range unknown {
 			t.Run(src.name+"/"+name+" is not found", func(t *testing.T) {
 				status, raw := do(http.MethodGet, "/iceberg/v1/namespaces/"+src.name+"/tables/"+name, "")
-				require.Equal(t, http.StatusNotFound, status, "unknown table %q: %s", name, string(raw))
-				assert.Contains(t, string(raw), "table '"+name+"' not found")
-				for _, absent := range []string{"foundry-vended", "/registrations/"} {
-					assert.NotContains(t, string(raw), absent, "404 for %q must not carry %q", name, absent)
-				}
-				for _, id := range ids {
-					assert.NotContains(t, string(raw), id.String(), "404 for %q must not name a registration", name)
-				}
+				assertIcebergNotFound(t, status, raw, "table", name, allIDs...)
 			})
 		}
 	}
+
+	// Every entry point answers a missing namespace with NoSuchNamespaceException.
+	t.Run("a missing namespace is not found on every entry point", func(t *testing.T) {
+		const missing = "no_such_namespace"
+		for _, entry := range []struct{ name, path string }{
+			{"GetNamespace", "/iceberg/v1/namespaces/" + missing},
+			{"ListTables", "/iceberg/v1/namespaces/" + missing + "/tables"},
+			{"LoadTable", "/iceberg/v1/namespaces/" + missing + "/tables/orders"},
+		} {
+			status, raw := do(http.MethodGet, entry.path, "")
+			assertIcebergNotFound(t, status, raw, "namespace", missing, allIDs...)
+		}
+	})
 }

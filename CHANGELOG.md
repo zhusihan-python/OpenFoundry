@@ -88,6 +88,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - _(add entries here)_
 
 ### Fixed
+- Data Connection's Iceberg `LoadTable` answers a missing table in an existing namespace with `NoSuchTableException`, as the Iceberg REST contract specifies; it answered `NoSuchNamespaceException`. A missing namespace keeps `NoSuchNamespaceException` on `GetNamespace`, `ListTables` and `LoadTable`.
 - Data Connection virtual table queries no longer fabricate rows for an empty table. A registered table whose source config holds an explicitly empty rows array answers `rows: []` and `row_count: 0` on the JSON endpoint, and an Arrow IPC stream that decodes to 0 rows on the Arrow endpoint. Unregistered ids still answer 404.
 - Agent-runtime records a purpose decision before chat and copilot inference. Pipeline Builder supplies its configured workload purpose and checks generated transforms against the current graph.
 - Composed LLM previews account for downstream joins, filters, and ordering.

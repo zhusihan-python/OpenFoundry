@@ -1475,8 +1475,16 @@ func (l *webhookInvocationLimiter) acquire(id uuid.UUID, def *models.WebhookDefi
 func sanitizeIceberg(value string) string {
 	return regexp.MustCompile(`[^A-Za-z0-9_-]`).ReplaceAllString(value, "_")
 }
+
+// icebergNotFound answers the Iceberg REST error for a missing object. The
+// type follows what is missing: a table in an existing namespace is
+// NoSuchTableException, a namespace NoSuchNamespaceException.
 func icebergNotFound(w http.ResponseWriter, kind, value string) {
-	writeJSON(w, http.StatusNotFound, map[string]any{"error": map[string]any{"message": fmt.Sprintf("%s '%s' not found", kind, value), "type": "NoSuchNamespaceException", "code": 404}})
+	notFoundType := "NoSuchNamespaceException"
+	if kind == "table" {
+		notFoundType = "NoSuchTableException"
+	}
+	writeJSON(w, http.StatusNotFound, map[string]any{"error": map[string]any{"message": fmt.Sprintf("%s '%s' not found", kind, value), "type": notFoundType, "code": 404}})
 }
 
 func (h *Handlers) IcebergGetConfig(w http.ResponseWriter, r *http.Request) {
