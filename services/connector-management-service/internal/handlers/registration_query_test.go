@@ -38,11 +38,22 @@ const vteArrowContentType = "application/vnd.apache.arrow.stream"
 const vteBigRows = 600
 
 // vteOrderRows is the sample_rows payload of public.orders as decoding JSON
-// numbers yields them.
+// numbers yields them. The rows are deliberately sparse: the first lacks
+// customer, the first two lack note.
 var vteOrderRows = []map[string]any{
-	{"id": float64(1), "customer": "ada", "amount": 10.5},
+	{"id": float64(1), "amount": 10.5},
 	{"id": float64(2), "customer": "bob", "amount": float64(20)},
-	{"id": float64(3), "customer": "cy", "amount": float64(30)},
+	{"id": float64(3), "customer": "cy", "amount": float64(30), "note": "third"},
+}
+
+// vteColumns pins the inferred column order for a prefix of vteOrderRows
+// (index = rows kept - 1): the ascending union of the keys of the rows the
+// limit kept. A column that first appears in a later row takes its sorted
+// place; rows the limit cut off contribute no column.
+var vteColumns = [][]string{
+	{"amount", "id"},
+	{"amount", "customer", "id"},
+	{"amount", "customer", "id", "note"},
 }
 
 // vteSelectors are registered in this order; vteAssertQueryContract looks
@@ -57,7 +68,7 @@ var vteSelectors = []string{"public.orders", "public.empty", "public.no_rows", "
 func vteQueryConfig() json.RawMessage {
 	var sb strings.Builder
 	sb.WriteString(`{"tables":[
-{"selector":"public.orders","sample_rows":[{"id":1,"customer":"ada","amount":10.5},{"id":2,"customer":"bob","amount":20},{"id":3,"customer":"cy","amount":30}]},
+{"selector":"public.orders","sample_rows":[{"id":1,"amount":10.5},{"id":2,"customer":"bob","amount":20},{"id":3,"customer":"cy","amount":30,"note":"third"}]},
 {"selector":"public.empty","sample_rows":[]},
 {"selector":"public.no_rows"},
 {"selector":"public.bad_rows","sample_rows":{"not":"an array"}},
@@ -83,32 +94,118 @@ type vteWire struct {
 	Rows     []map[string]any `json:"rows"`
 }
 
-// vteDecodeArrow decodes an Arrow IPC stream into the string form of every
-// cell keyed by column name, plus the row count. The handlers encode every
-// column as nullable Utf8; column order is not part of the contract.
-func vteDecodeArrow(t *testing.T, frame []byte) (map[string][]string, int) {
+// vteDecodeArrowRows decodes an Arrow IPC stream into its schema field order
+// and the string form of every cell, row by row. The handlers encode every
+// column as nullable Utf8; a cell is nil where the row has no such value.
+func vteDecodeArrowRows(t *testing.T, frame []byte) ([]string, [][]*string) {
 	t.Helper()
 	rdr, err := ipc.NewReader(bytes.NewReader(frame), ipc.WithAllocator(memory.NewGoAllocator()))
 	require.NoError(t, err, "open arrow ipc stream")
 	defer rdr.Release()
-	cells := map[string][]string{}
+	fields := []string{}
 	for _, field := range rdr.Schema().Fields() {
-		cells[field.Name] = []string{}
+		fields = append(fields, field.Name)
 	}
-	rows := 0
+	rows := [][]*string{}
 	for rdr.Next() {
 		rec := rdr.RecordBatch()
 		for i := 0; i < int(rec.NumRows()); i++ {
+			row := make([]*string, 0, len(fields))
 			for c, field := range rec.Schema().Fields() {
 				col, ok := rec.Column(c).(*array.String)
 				require.True(t, ok, "column %s is Utf8", field.Name)
-				cells[field.Name] = append(cells[field.Name], col.Value(i))
+				if col.IsNull(i) {
+					row = append(row, nil)
+					continue
+				}
+				value := col.Value(i)
+				row = append(row, &value)
 			}
-			rows++
+			rows = append(rows, row)
 		}
 	}
 	require.NoError(t, rdr.Err(), "arrow ipc stream")
-	return cells, rows
+	return fields, rows
+}
+
+// vteDecodeArrow keys the non-null cells of an Arrow IPC stream by column
+// name, plus the row count. Field order is asserted through
+// vteDecodeArrowRows.
+func vteDecodeArrow(t *testing.T, frame []byte) (map[string][]string, int) {
+	t.Helper()
+	fields, rows := vteDecodeArrowRows(t, frame)
+	cells := map[string][]string{}
+	for _, name := range fields {
+		cells[name] = []string{}
+	}
+	for _, row := range rows {
+		for c, name := range fields {
+			if row[c] != nil {
+				cells[name] = append(cells[name], *row[c])
+			}
+		}
+	}
+	return cells, len(rows)
+}
+
+// vteBodyText shows an answer in a failure message: JSON as text, an Arrow
+// IPC stream by its length only, since it is binary.
+func vteBodyText(entry string, body []byte) string {
+	if entry == "arrow" {
+		return fmt.Sprintf("<arrow ipc stream, %d bytes>", len(body))
+	}
+	return string(body)
+}
+
+// vteColumnsOf reads the column order off a JSON answer or an Arrow schema.
+func vteColumnsOf(t *testing.T, entry string, body []byte) []string {
+	t.Helper()
+	if entry == "arrow" {
+		fields, _ := vteDecodeArrowRows(t, body)
+		return fields
+	}
+	var got vteWire
+	require.NoError(t, json.Unmarshal(body, &got), string(body))
+	return got.Columns
+}
+
+// vteReadStable reads the same registration with the same limit repeatedly on
+// one entry point and requires every answer to carry the pinned column order,
+// the expected row count and the given rows: JSON answers the raw sparse
+// rows, the Arrow stream the same values row by row with a null where a row
+// lacks the column.
+func vteReadStable(t *testing.T, post vtePoster, entry, registrationID, query string, columns []string, want []map[string]any, reads int) {
+	t.Helper()
+	for read := 1; read <= reads; read++ {
+		status, _, body := post(entry, registrationID, query, "")
+		require.Equal(t, http.StatusOK, status, "read %d: %s", read, vteBodyText(entry, body))
+		if entry == "json" {
+			var got vteWire
+			require.NoError(t, json.Unmarshal(body, &got), string(body))
+			assert.Equal(t, columns, got.Columns, "read %d: column order", read)
+			assert.Equal(t, len(want), got.RowCount, "read %d: row_count", read)
+			assert.Equal(t, want, got.Rows, "read %d: raw sparse rows", read)
+			continue
+		}
+		fields, rows := vteDecodeArrowRows(t, body)
+		assert.Equal(t, columns, fields, "read %d: schema field order", read)
+		assert.Equal(t, len(want), len(rows), "read %d: decoded row count", read)
+		expected := make([][]*string, 0, len(want))
+		for _, row := range want {
+			cells := make([]*string, 0, len(columns))
+			for _, column := range columns {
+				if value, ok := row[column]; ok {
+					// Every column is Utf8, so numbers arrive in their fmt.Sprint form.
+					text := fmt.Sprint(value)
+					cells = append(cells, &text)
+					continue
+				}
+				cells = append(cells, nil)
+			}
+			expected = append(expected, cells)
+		}
+		assert.Equal(t, expected, rows, "read %d: row by row values, null where a row lacks the column", read)
+	}
 }
 
 // vteAssertQueryContract checks the registration query contract through post.
@@ -132,7 +229,7 @@ func vteAssertQueryContract(t *testing.T, post vtePoster, ids map[string]uuid.UU
 	for _, entry := range []string{"json", "arrow"} {
 		t.Run("explicit empty table answers zero rows/"+entry, func(t *testing.T) {
 			status, contentType, body := post(entry, ids["public.empty"].String(), "{}", "")
-			require.Equal(t, http.StatusOK, status, string(body))
+			require.Equal(t, http.StatusOK, status, vteBodyText(entry, body))
 			if entry == "arrow" {
 				assert.Equal(t, vteArrowContentType, contentType)
 			} else {
@@ -142,6 +239,8 @@ func vteAssertQueryContract(t *testing.T, post vtePoster, ids map[string]uuid.UU
 			}
 			n := rowCount(t, entry, body)
 			assert.Equal(t, 0, n)
+			// The empty-table column fallback, in its fixed order.
+			assert.Equal(t, []string{"selector", "row_number"}, vteColumnsOf(t, entry, body))
 			if entry == "arrow" {
 				t.Logf("explicit empty table, arrow entry: status=%d content-type=%q decoded rows=%d stream bytes=%d", status, contentType, n, len(body))
 			} else {
@@ -150,53 +249,31 @@ func vteAssertQueryContract(t *testing.T, post vtePoster, ids map[string]uuid.UU
 		})
 
 		t.Run("non-empty table returns the configured rows/"+entry, func(t *testing.T) {
-			status, _, body := post(entry, ids["public.orders"].String(), "{}", "")
-			require.Equal(t, http.StatusOK, status, string(body))
-			if entry == "arrow" {
-				cells, n := vteDecodeArrow(t, body)
-				assert.Equal(t, 3, n)
-				// Every column is Utf8, so numbers arrive in their fmt.Sprint form.
-				assert.Equal(t, map[string][]string{"id": {"1", "2", "3"}, "customer": {"ada", "bob", "cy"}, "amount": {"10.5", "20", "30"}}, cells)
-				t.Logf("non-empty table, arrow entry: decoded rows=%d cells=%v", n, cells)
-				return
-			}
-			var got vteWire
-			require.NoError(t, json.Unmarshal(body, &got), string(body))
-			assert.Equal(t, vteOrderRows, got.Rows)
-			assert.ElementsMatch(t, []string{"id", "customer", "amount"}, got.Columns)
-			t.Logf("non-empty table, json entry: body=%s", body)
+			vteReadStable(t, post, entry, ids["public.orders"].String(), "{}", vteColumns[2], vteOrderRows, 5)
 		})
 
 		for _, tc := range []struct {
-			name string
-			body string
-			want int
+			name    string
+			body    string
+			want    int
+			columns []string
 		}{
-			{"default is ten", `{}`, 3},
-			{"truncates", `{"limit":2}`, 2},
-			{"never pads", `{"limit":10}`, 3},
-			{"below one clamps to one", `{"limit":0}`, 1},
-			{"negative clamps to one", `{"limit":-5}`, 1},
+			{"default is ten", `{}`, 3, vteColumns[2]},
+			{"truncates", `{"limit":2}`, 2, vteColumns[1]},
+			{"never pads", `{"limit":10}`, 3, vteColumns[2]},
+			{"below one clamps to one", `{"limit":0}`, 1, vteColumns[0]},
+			{"negative clamps to one", `{"limit":-5}`, 1, vteColumns[0]},
 		} {
 			t.Run("limit "+tc.name+"/"+entry, func(t *testing.T) {
-				status, _, body := post(entry, ids["public.orders"].String(), tc.body, "")
-				require.Equal(t, http.StatusOK, status, string(body))
-				assert.Equal(t, tc.want, rowCount(t, entry, body))
-				if entry == "arrow" {
-					cells, _ := vteDecodeArrow(t, body)
-					assert.Equal(t, []string{"1", "2", "3"}[:tc.want], cells["id"])
-					return
-				}
-				var got vteWire
-				require.NoError(t, json.Unmarshal(body, &got), string(body))
-				// A prefix of the configured rows, in order.
-				assert.Equal(t, vteOrderRows[:tc.want], got.Rows)
+				// Rows the limit cut off contribute no column: the pinned
+				// order is the union of the kept rows only.
+				vteReadStable(t, post, entry, ids["public.orders"].String(), tc.body, tc.columns, vteOrderRows[:tc.want], 3)
 			})
 		}
 
 		t.Run("limit above the clamp returns 500 rows/"+entry, func(t *testing.T) {
 			status, _, body := post(entry, ids["public.big"].String(), `{"limit":1000}`, "")
-			require.Equal(t, http.StatusOK, status, string(body))
+			require.Equal(t, http.StatusOK, status, vteBodyText(entry, body))
 			assert.Equal(t, 500, rowCount(t, entry, body))
 			if entry == "arrow" {
 				cells, _ := vteDecodeArrow(t, body)
@@ -214,7 +291,7 @@ func vteAssertQueryContract(t *testing.T, post vtePoster, ids map[string]uuid.UU
 		t.Run("limit never pads an explicit empty table/"+entry, func(t *testing.T) {
 			for _, body := range []string{`{"limit":1}`, `{"limit":7}`, `{"limit":1000}`} {
 				status, _, answer := post(entry, ids["public.empty"].String(), body, "")
-				require.Equal(t, http.StatusOK, status, string(answer))
+				require.Equal(t, http.StatusOK, status, vteBodyText(entry, answer))
 				n := rowCount(t, entry, answer)
 				assert.Equal(t, 0, n, body)
 				t.Logf("explicit empty table with %s, %s entry: status=%d rows=%d", body, entry, status, n)
