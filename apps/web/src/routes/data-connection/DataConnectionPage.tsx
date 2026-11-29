@@ -83,11 +83,11 @@ export function DataConnectionPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await dataConnection.listSources({ page: 1, per_page: 100 });
-      setSources(res.data);
+      const listed = await dataConnection.listSources({ page: 1, per_page: 100 });
+      setSources(listed);
       setSelectedSourceId((current) => {
-        if (current && res.data.some((source) => source.id === current)) return current;
-        return res.data[0]?.id ?? null;
+        if (current && listed.some((source) => source.id === current)) return current;
+        return listed[0]?.id ?? null;
       });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Failed to load sources');
