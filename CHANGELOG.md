@@ -63,6 +63,12 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
   version, and a changed field order.
 
 ### Changed
+- **BREAKING:** The Data Connection Iceberg `LoadTable` route answers a table only by its
+  exact registered name. A source with a single registration used to answer any table
+  name with that one table, handing out its registration id and `foundry-vended` query
+  route under a name that was never registered. An unknown name is now the existing 404
+  for every source; callers that loaded a single-table source under another name must
+  request the registered name.
 - **BREAKING:** Data Connection virtual table queries answer HTTP 501 with
   `{"error":"registration query has no readable inline data"}` for a registered table
   whose source config carries no readable inline rows (no rows key, a non-array or

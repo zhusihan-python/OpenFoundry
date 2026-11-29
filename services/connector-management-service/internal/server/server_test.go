@@ -336,7 +336,9 @@ func TestRustRouteSurfaceIsMounted(t *testing.T) {
 		{http.MethodGet, "/iceberg/v1/namespaces", token, ""},
 		{http.MethodGet, "/iceberg/v1/namespaces/default", token, ""},
 		{http.MethodGet, "/iceberg/v1/namespaces/default/tables", token, ""},
-		{http.MethodGet, "/iceberg/v1/namespaces/default/tables/table", token, ""},
+		// The fake lists one registration, selector "pg": LoadTable answers
+		// only an exact name, so ask for that one.
+		{http.MethodGet, "/iceberg/v1/namespaces/default/tables/pg", token, ""},
 		{http.MethodGet, "/health", "", ""},
 		{http.MethodGet, "/healthz", "", ""},
 		{http.MethodGet, "/readyz", "", ""},
