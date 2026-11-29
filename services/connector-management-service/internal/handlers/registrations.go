@@ -1560,8 +1560,11 @@ func (h *Handlers) IcebergLoadTable(w http.ResponseWriter, r *http.Request) {
 		writeJSONErr(w, http.StatusInternalServerError, "failed to load table")
 		return
 	}
-	for i, reg := range regs {
-		if reg.Selector == table || (i == 0 && len(regs) == 1) {
+	// A table resolves to the registration with exactly that selector; an
+	// unknown name is the 404 below even when the source has a single
+	// registration (it used to answer any name with that one table).
+	for _, reg := range regs {
+		if reg.Selector == table {
 			loc := fmt.Sprintf("openfoundry://catalog/%s/%s/v0.metadata.json", c.ID, reg.ID)
 			var meta map[string]any
 			_ = json.Unmarshal(reg.Metadata, &meta)
