@@ -1,6 +1,8 @@
 import {
   dataConnection,
   type ConnectionRegistration,
+  type ConnectorCapability,
+  type DiscoveredSource,
   type RegistrationQueryResponse,
   type Source,
 } from '@/lib/api/data-connection';
@@ -17,7 +19,11 @@ export interface RegistrationPreviewRequest {
 }
 
 type ConfiguredSource = Pick<Source, 'name' | 'connector_type' | 'config'>;
-type RegisteredRow = Pick<ConnectionRegistration, 'id' | 'selector'>;
+type RegisteredRow = Pick<ConnectionRegistration, 'selector'>;
+
+function isPostgresSource(source: ConfiguredSource): boolean {
+  return ['postgresql', 'postgres'].includes(source.connector_type.trim().toLowerCase());
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -42,8 +48,7 @@ function isName(value: unknown): value is string {
  * `admission`, and a table that is a schema and a name.
  */
 export function postgresTableOf(source: ConfiguredSource): { schema: string; name: string } | null {
-  const connector = source.connector_type.trim().toLowerCase();
-  if (!['postgresql', 'postgres'].includes(connector) || !isRecord(source.config) || !hasOnlyKeys(source.config, 'sync')) {
+  if (!isPostgresSource(source) || !isRecord(source.config) || !hasOnlyKeys(source.config, 'sync')) {
     return null;
   }
   const sync = source.config.sync;
@@ -71,6 +76,70 @@ export function canPreviewRegistration(source: ConfiguredSource, registration: R
   if (!table) return false;
   return registration.selector === `${table.schema}.${table.name}` || registration.selector === source.name;
 }
+
+// What the source detail page says of a PostgreSQL source: its Capabilities tab
+// and the entries of its discovery table. Both are read off the configuration
+// alone, as the preview eligibility above is. The service's answers are not
+// specific to the source here: the connector contract describes every
+// PostgreSQL source alike, and discovery answers the connector type's flags.
+
+/** `table` for a source that reads one configured table, `catalog` for one that only offers names to register. Null for every other connector. */
+export function postgresSourceKind(source: ConfiguredSource): 'table' | 'catalog' | null {
+  if (!isPostgresSource(source)) return null;
+  return postgresTableOf(source) ? 'table' : 'catalog';
+}
+
+/** The description of the Capabilities tab, in place of the connector's generic one. Null for every other connector. */
+export function postgresCapabilityDescription(source: ConfiguredSource): string | null {
+  if (!isPostgresSource(source)) return null;
+  const table = postgresTableOf(source);
+  if (!table) {
+    return 'Register catalog entries in the Registrations tab. To preview PostgreSQL rows, configure a source table.';
+  }
+  return `Register ${table.schema}.${table.name} to preview rows from PostgreSQL. Reading requires valid credentials and network access.`;
+}
+
+/** The chips of the Capabilities tab: no virtual tables for a PostgreSQL source, which has none on this page. */
+export function capabilityChipsOf(
+  source: ConfiguredSource,
+  capabilities: ConnectorCapability[],
+): ConnectorCapability[] {
+  return isPostgresSource(source) ? capabilities.filter((item) => item !== 'virtual_table') : capabilities;
+}
+
+export interface DiscoveredEntryLabels {
+  /** The chips of the entry's Mode cell. */
+  modes: string[];
+  /** The line under the entry's name; empty where there is none. */
+  note: string;
+}
+
+/**
+ * How the discovery table shows an entry. Of every connector but PostgreSQL
+ * that is what the service reports of it, `supports_zero_copy` and
+ * `supports_sync`, and no line under the name. Discovery answers for a
+ * PostgreSQL source with the connector type's flags. Only the entry whose
+ * registration carries "Preview data" (`canPreviewRegistration`) reads a table,
+ * in `sync` mode; every other entry is a name that can only be registered.
+ */
+export function discoveredEntryLabels(
+  source: ConfiguredSource,
+  entry: Pick<DiscoveredSource, 'selector' | 'supports_sync' | 'supports_zero_copy'>,
+): DiscoveredEntryLabels {
+  if (isPostgresSource(source)) {
+    const table = canPreviewRegistration(source, entry) ? postgresTableOf(source) : null;
+    return table
+      ? { modes: ['sync'], note: `Configured table ${table.schema}.${table.name}: register it to get "Preview data" on its registration.` }
+      : { modes: [], note: 'Catalog entry: registrable only. No table is read for it, so there is no preview.' };
+  }
+  const modes: string[] = [];
+  if (entry.supports_zero_copy) modes.push('zero-copy');
+  if (entry.supports_sync !== false) modes.push('sync');
+  return { modes, note: '' };
+}
+
+/** Added to the result line of Discover on a PostgreSQL source. */
+export const POSTGRES_DISCOVERY_PROVENANCE = "The list comes from this source's configuration; the database was not contacted.";
 
 /** The mutation behind the "Preview data" buttons: one read per click. */
 export const registrationPreviewMutation = {

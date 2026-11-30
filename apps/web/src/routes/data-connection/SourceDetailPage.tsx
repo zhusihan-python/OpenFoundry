@@ -7,7 +7,15 @@ import { useMutation } from '@tanstack/react-query';
 import { Tabs } from '@/lib/components/Tabs';
 import { RegistrationPreviewRow } from '@/lib/components/data-connection/RegistrationPreviewRow';
 import { VirtualTablesTab } from '@/lib/components/data-connection/VirtualTablesTab';
-import { canPreviewRegistration, registrationPreviewMutation } from '@/lib/components/data-connection/registrationPreview';
+import {
+  POSTGRES_DISCOVERY_PROVENANCE,
+  canPreviewRegistration,
+  capabilityChipsOf,
+  discoveredEntryLabels,
+  postgresCapabilityDescription,
+  postgresSourceKind,
+  registrationPreviewMutation,
+} from '@/lib/components/data-connection/registrationPreview';
 import {
   capabilityLabel,
   dataConnection,
@@ -101,6 +109,8 @@ export function SourceDetailPage() {
   const [mediaSyncs, setMediaSyncs] = useState<MediaSetSyncDef[]>([]);
 
   const catalogEntry = useSourceCatalogEntry(source);
+  // Null for every other connector, whose tab and discovery table read as before.
+  const postgresKind = source ? postgresSourceKind(source) : null;
   const virtualTableProvider = source ? virtualTableProviderFor(source.connector_type) : null;
   const selectedDiscovered = discovered.filter((d) => selectedSelectors[d.selector]);
 
@@ -226,7 +236,9 @@ export function SourceDetailPage() {
       }
       setDiscovered(res.sources);
       setSelectedSelectors(nextSelected);
-      setRegistrationMessage(`Discovered ${res.sources.length} registrable source${res.sources.length === 1 ? '' : 's'}.`);
+      const count = res.sources.length;
+      const provenance = postgresKind ? ` ${POSTGRES_DISCOVERY_PROVENANCE}` : '';
+      setRegistrationMessage(`Discovered ${count} registrable source${count === 1 ? '' : 's'}.${provenance}`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Discover failed');
     } finally {
@@ -387,6 +399,8 @@ export function SourceDetailPage() {
   ];
   if (virtualTableProvider) tabs.push({ id: 'virtual-tables', label: 'Virtual tables' });
   if (MEDIA_SYNC_CONNECTORS.has(source.connector_type)) tabs.push({ id: 'media-syncs', label: 'Media syncs' });
+  // Each entry of the discovery table with its chips of the Mode cell and the line under its name.
+  const discoveredRows = discovered.map((item) => ({ item, labels: discoveredEntryLabels(source, item) }));
 
   return (
     <section className="of-page" style={{ padding: 24, display: 'grid', gap: 16 }}>
@@ -488,7 +502,7 @@ export function SourceDetailPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {discovered.map((item) => (
+                    {discoveredRows.map(({ item, labels }) => (
                       <tr key={item.selector}>
                         <td style={tableCellStyle}>
                           <input
@@ -501,11 +515,14 @@ export function SourceDetailPage() {
                         <td style={tableCellStyle}>
                           <strong>{discoveredLabel(item)}</strong>
                           <div style={{ marginTop: 2, fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>{item.selector}</div>
+                          {labels.note ? <div style={{ marginTop: 2, color: 'var(--text-muted)' }}>{labels.note}</div> : null}
                         </td>
                         <td style={tableCellStyle}>{item.source_kind ?? '-'}</td>
                         <td style={tableCellStyle}>
-                          {item.supports_zero_copy ? <span className="of-chip">zero-copy</span> : null}
-                          {item.supports_sync !== false ? <span className="of-chip" style={{ marginLeft: item.supports_zero_copy ? 4 : 0 }}>sync</span> : null}
+                          {labels.modes.map((mode, index) => (
+                            <span key={mode} className="of-chip" style={{ marginLeft: index ? 4 : 0 }}>{mode}</span>
+                          ))}
+                          {labels.modes.length === 0 && labels.note ? '-' : null}
                         </td>
                         <td style={{ ...tableCellStyle, fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
                           {item.source_signature ?? '-'}
@@ -658,9 +675,9 @@ export function SourceDetailPage() {
           {catalogEntry ? (
             <>
               <p className="of-eyebrow">{catalogEntry.name}</p>
-              <p className="of-text-muted" style={{ fontSize: 12 }}>{catalogEntry.description}</p>
+              <p className="of-text-muted" style={{ fontSize: 12 }}>{postgresCapabilityDescription(source) ?? catalogEntry.description}</p>
               <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 8 }}>
-                {catalogEntry.capabilities.map((c) => (
+                {capabilityChipsOf(source, catalogEntry.capabilities).map((c) => (
                   <span key={c} style={{ fontSize: 10, padding: '2px 6px', background: 'var(--bg-subtle)', borderRadius: 999 }}>{capabilityLabel(c)}</span>
                 ))}
               </div>
