@@ -1051,6 +1051,9 @@ func (h *Handlers) ListConnections(w http.ResponseWriter, r *http.Request) {
 		writeJSONErr(w, http.StatusInternalServerError, "failed to list connections")
 		return
 	}
+	for i := range items {
+		items[i].Config = models.SourceConfigView(items[i].ConnectorType, items[i].Config)
+	}
 	writeJSON(w, http.StatusOK, models.ListResponse[models.Connection]{Items: items})
 }
 
@@ -1078,7 +1081,7 @@ func (h *Handlers) GetConnection(w http.ResponseWriter, r *http.Request) {
 		writeJSONErr(w, http.StatusForbidden, "forbidden")
 		return
 	}
-	writeJSON(w, http.StatusOK, v)
+	writeConnection(w, http.StatusOK, v)
 }
 
 func (h *Handlers) CreateConnection(w http.ResponseWriter, r *http.Request) {
@@ -1112,7 +1115,7 @@ func (h *Handlers) CreateConnection(w http.ResponseWriter, r *http.Request) {
 		writeJSONErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusCreated, v)
+	writeConnection(w, http.StatusCreated, v)
 }
 
 func (h *Handlers) UpdateConnection(w http.ResponseWriter, r *http.Request) {
@@ -1173,7 +1176,18 @@ func (h *Handlers) UpdateConnection(w http.ResponseWriter, r *http.Request) {
 		writeJSONErr(w, http.StatusNotFound, "connection not found")
 		return
 	}
-	writeJSON(w, http.StatusOK, v)
+	writeConnection(w, http.StatusOK, v)
+}
+
+// writeConnection answers with one source. Every HTTP answer of a source goes
+// through it or through the list, except the one nested in the
+// auto-registration answer (UpdateAutoRegistration), which reads
+// models.SourceConfigView itself. So the config of a PostgreSQL source never
+// carries its password outside the service.
+func writeConnection(w http.ResponseWriter, status int, connection *models.Connection) {
+	view := *connection
+	view.Config = models.SourceConfigView(connection.ConnectorType, connection.Config)
+	writeJSON(w, status, view)
 }
 
 func connectorTypeKey(raw string) string {
@@ -1190,7 +1204,13 @@ func normalizeConnectionConfig(connectorType string, raw json.RawMessage) (json.
 		return raw, err
 	case "postgresql", "postgres":
 		_, err := models.ParsePostgresSnapshotSource(raw)
-		return raw, err
+		if err != nil {
+			return nil, err
+		}
+		// A password at the root is refused where a config is written (create,
+		// or a replacement on update). A patch without a config never comes
+		// here, so a source holding one from earlier keeps it.
+		return raw, models.CheckPostgresConfigPassword(raw)
 	case "rest_api":
 		return models.NormalizeRESTAPISourceConfig(raw)
 	default:

@@ -6,11 +6,13 @@ interface TestConnectionPanelProps {
   sourceId: string | null;
   result: TestConnectionResult | null;
   busy: boolean;
+  /** The test is withheld, though no request is in flight: something the source still lacks. */
+  blocked?: boolean;
   onTest: () => void;
   children?: ReactNode;
 }
 
-export function TestConnectionPanel({ sourceId, result, busy, onTest, children }: TestConnectionPanelProps) {
+export function TestConnectionPanel({ sourceId, result, busy, blocked = false, onTest, children }: TestConnectionPanelProps) {
   return (
     <section className="of-panel" style={{ padding: 16, display: 'grid', gap: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}>
@@ -20,7 +22,7 @@ export function TestConnectionPanel({ sourceId, result, busy, onTest, children }
             Validate the saved source before discovering tables or files.
           </p>
         </div>
-        <button type="button" onClick={onTest} disabled={!sourceId || busy} className="of-button">
+        <button type="button" onClick={onTest} disabled={!sourceId || busy || blocked} className="of-button">
           Test connection
         </button>
       </div>

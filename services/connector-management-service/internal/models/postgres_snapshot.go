@@ -49,6 +49,63 @@ func ParsePostgresSnapshotSource(raw json.RawMessage) (*SnapshotTable, error) {
 	return &table, nil
 }
 
+// SourceConfigView is the config of a source as an HTTP answer carries it.
+// A PostgreSQL source may hold a plaintext password at the root of its
+// config: wizards and API clients wrote one there before the login was bound
+// as the source's credential, which is the only login a table read uses. The
+// view leaves that key out, whatever its case, and changes nothing else. The
+// stored config is never touched, so an existing source keeps working as it
+// did.
+func SourceConfigView(connectorType string, config json.RawMessage) json.RawMessage {
+	key := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(connectorType), "-", "_"))
+	if key != "postgresql" && key != "postgres" {
+		return config
+	}
+	if len(config) == 0 {
+		return config
+	}
+	var root map[string]json.RawMessage
+	if json.Unmarshal(config, &root) != nil {
+		return config
+	}
+	before := len(root)
+	for name := range root {
+		if strings.EqualFold(name, "password") {
+			delete(root, name)
+		}
+	}
+	if len(root) == before {
+		return config
+	}
+	view, err := json.Marshal(root)
+	if err != nil {
+		return config
+	}
+	return view
+}
+
+// ErrPostgresConfigPassword refuses a config that carries a password at its root.
+var ErrPostgresConfigPassword = errors.New("PostgreSQL config must not carry a password; bind credentials separately")
+
+// CheckPostgresConfigPassword refuses the config of a PostgreSQL source when
+// it carries a password at its root, whatever the key's case. The login of a
+// source is its credential and never a setting of its config, where it would
+// be stored in plaintext. It is the key SourceConfigView leaves out of an
+// answer, so that view only ever hides what a source created earlier holds.
+// Only the root is read: a config that is not a JSON object has no root key.
+func CheckPostgresConfigPassword(config json.RawMessage) error {
+	var root map[string]json.RawMessage
+	if json.Unmarshal(config, &root) != nil {
+		return nil
+	}
+	for name := range root {
+		if strings.EqualFold(name, "password") {
+			return ErrPostgresConfigPassword
+		}
+	}
+	return nil
+}
+
 // ParseMySQLSnapshotSource opts in only configurations that set sync.mysql_table.
 func ParseMySQLSnapshotSource(raw json.RawMessage) (*SnapshotTable, error) {
 	if len(raw) == 0 {

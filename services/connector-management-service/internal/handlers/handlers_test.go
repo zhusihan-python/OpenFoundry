@@ -254,6 +254,106 @@ func TestListConnectionsRequiresAuth(t *testing.T) {
 	assert.Equal(t, 401, rec.Code)
 }
 
+// TestSourceAnswersLeaveOutPostgresConfigPassword covers what the HTTP answers
+// of a source carry when a PostgreSQL source holds a plaintext password in its
+// config, as a source created before the login was bound as a credential does:
+// the list, the detail and the update answer leave the key out, while the
+// stored config keeps it — nothing is deleted — and the config of another
+// connector is answered as it is stored. A config that carries a password is
+// refused where it is written (TestPostgresSourceWriteRefusesConfigPassword), so
+// a create answer never holds one to leave out.
+func TestSourceAnswersLeaveOutPostgresConfigPassword(t *testing.T) {
+	owner := uuid.New()
+	store := newFakeStore(owner)
+	store.connections = append(store.connections,
+		models.Connection{ID: uuid.New(), Name: "events", ConnectorType: "kafka", Status: "connected", OwnerID: owner, CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+			Config: json.RawMessage(`{"bootstrap_servers":"broker:9092","password":"kafka-secret"}`)},
+		models.Connection{ID: uuid.New(), Name: "table", ConnectorType: "postgresql", Status: "connected", OwnerID: owner, CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+			Config: json.RawMessage(`{"sync":{"postgres_table":{"schema":"sales","name":"orders"}}}`)})
+	legacy := &store.connections[0]
+	legacy.Config = json.RawMessage(`{"database":"orders","host":"orders-db","password":"inline-secret","port":5432,"user":"orders_reader"}`)
+	other, table := &store.connections[1], &store.connections[2]
+	h := &handlers.Handlers{Repo: store}
+
+	call := func(handler http.HandlerFunc, method, target, body string, id *uuid.UUID) *httptest.ResponseRecorder {
+		req := authedReq(method, target, body, owner)
+		if id != nil {
+			req = withRouteParam(req, "id", id.String())
+		}
+		rec := httptest.NewRecorder()
+		handler(rec, req)
+		return rec
+	}
+	storedConfig := func(id uuid.UUID) json.RawMessage {
+		c, err := store.GetConnection(context.Background(), id)
+		require.NoError(t, err)
+		return c.Config
+	}
+
+	// The list answers both PostgreSQL sources without the password, and the other connector as stored.
+	rec := call(h.ListConnections, "GET", "/connections", "", nil)
+	require.Equal(t, 200, rec.Code)
+	var list models.ListResponse[models.Connection]
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &list))
+	require.Len(t, list.Items, 3)
+	for _, item := range list.Items {
+		switch item.ID {
+		case legacy.ID:
+			require.JSONEq(t, `{"database":"orders","host":"orders-db","port":5432,"user":"orders_reader"}`, string(item.Config))
+		case table.ID:
+			require.JSONEq(t, string(table.Config), string(item.Config))
+		default:
+			require.Equal(t, other.ID, item.ID)
+			require.JSONEq(t, string(other.Config), string(item.Config))
+		}
+	}
+	require.NotContains(t, rec.Body.String(), "inline-secret")
+	require.Contains(t, rec.Body.String(), "kafka-secret")
+
+	// The detail answers the same way.
+	rec = call(h.GetConnection, "GET", "/connections/"+legacy.ID.String(), "", &legacy.ID)
+	require.Equal(t, 200, rec.Code)
+	var detail models.Connection
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &detail))
+	require.Equal(t, legacy.ID, detail.ID)
+	require.JSONEq(t, `{"database":"orders","host":"orders-db","port":5432,"user":"orders_reader"}`, string(detail.Config))
+
+	// Reading changed nothing that is stored.
+	require.JSONEq(t, `{"database":"orders","host":"orders-db","password":"inline-secret","port":5432,"user":"orders_reader"}`, string(storedConfig(legacy.ID)))
+
+	// A create that sends a password is refused, its answer carries none of it, and nothing is stored.
+	rec = call(h.CreateConnection, "POST", "/connections", `{"name":"typed again","connector_type":"postgresql","config":{"host":"orders-db","password":"typed-secret"}}`, nil)
+	require.Equal(t, 400, rec.Code)
+	require.NotContains(t, rec.Body.String(), "typed-secret")
+	require.Len(t, store.connections, 3, "a refused create stores no source")
+
+	// A create that sends no password is answered with the config it stored.
+	rec = call(h.CreateConnection, "POST", "/connections", `{"name":"plain","connector_type":"postgresql","config":{"host":"orders-db","user":"orders_reader"}}`, nil)
+	require.Equal(t, 201, rec.Code)
+	var created models.Connection
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &created))
+	require.JSONEq(t, `{"host":"orders-db","user":"orders_reader"}`, string(created.Config))
+	require.JSONEq(t, string(created.Config), string(storedConfig(created.ID)))
+
+	// An update that sends no config leaves the stored one, password included, and answers without
+	// it; a replacement that carries no password is answered and stored as sent.
+	rec = call(h.UpdateConnection, "PATCH", "/connections/"+legacy.ID.String(), `{"name":"renamed"}`, &legacy.ID)
+	require.Equal(t, 200, rec.Code)
+	require.NotContains(t, rec.Body.String(), "inline-secret")
+	var renamed models.Connection
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &renamed))
+	require.Equal(t, "renamed", renamed.Name)
+	require.JSONEq(t, `{"database":"orders","host":"orders-db","port":5432,"user":"orders_reader"}`, string(renamed.Config))
+	require.JSONEq(t, `{"database":"orders","host":"orders-db","password":"inline-secret","port":5432,"user":"orders_reader"}`, string(storedConfig(legacy.ID)))
+
+	rec = call(h.UpdateConnection, "PATCH", "/connections/"+legacy.ID.String(), `{"config":{"host":"orders-db","user":"orders_reader"}}`, &legacy.ID)
+	require.Equal(t, 200, rec.Code)
+	var replaced models.Connection
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &replaced))
+	require.JSONEq(t, `{"host":"orders-db","user":"orders_reader"}`, string(replaced.Config))
+	require.JSONEq(t, string(replaced.Config), string(storedConfig(legacy.ID)))
+}
+
 type testConnectionAdapter struct {
 	result adapters.ConnectionTestResult
 	err    error

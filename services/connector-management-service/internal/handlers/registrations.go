@@ -399,7 +399,15 @@ func (h *Handlers) UpdateAutoRegistration(w http.ResponseWriter, r *http.Request
 		writeJSONErr(w, http.StatusInternalServerError, "failed to update auto registration")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"connection_id": id, "settings": block, "connection": updated})
+	// The source goes out as a view (models.SourceConfigView): the config of a
+	// PostgreSQL source never carries its password outside the service.
+	connection := updated
+	if updated != nil {
+		view := *updated
+		view.Config = models.SourceConfigView(updated.ConnectorType, updated.Config)
+		connection = &view
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"connection_id": id, "settings": block, "connection": connection})
 }
 
 func (h *Handlers) DeleteRegistration(w http.ResponseWriter, r *http.Request) {

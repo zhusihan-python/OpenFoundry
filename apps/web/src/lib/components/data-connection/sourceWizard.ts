@@ -1,0 +1,262 @@
+import type {
+  CreateSourceRequest,
+  Credential,
+  SetCredentialRequest,
+  Source,
+} from '@/lib/api/data-connection';
+
+import type { CredentialPanelField } from './CredentialsPanel';
+
+export type ConfigPanelFieldKind = 'text' | 'number' | 'boolean' | 'json';
+
+export interface ConfigPanelField {
+  key: string;
+  label: string;
+  kind?: ConfigPanelFieldKind;
+  required?: boolean;
+  placeholder?: string;
+  description?: string;
+  defaultValue?: string;
+}
+
+export interface ConnectorWizardTemplate {
+  configFields: ConfigPanelField[];
+  credentialFields: CredentialPanelField[];
+  notes: string[];
+  /**
+   * The two config fields that name the one table the source reads live. With
+   * a table name they are written as `sync.<key> = { schema, name }` and the
+   * config holds nothing else; without one they are left out.
+   */
+  table?: { key: string; schemaField: string; nameField: string };
+  /**
+   * `config`, the default, writes the credential fields into the source
+   * config. `bound` keeps them out of it: the wizard saves them as the new
+   * source's own credential once the source exists.
+   */
+  credentials?: 'config' | 'bound';
+}
+
+/**
+ * PostgreSQL. A source reads one table over the connection the connector
+ * service holds, so the wizard asks for the table and not for a host, port or
+ * database, which no read of a PostgreSQL source uses. The login is saved as
+ * the source's own credential and never written to its config. Without a
+ * table, the source keeps the use of an inline catalog.
+ */
+export const POSTGRES_SOURCE_TEMPLATE: ConnectorWizardTemplate = {
+  configFields: [
+    {
+      key: 'schema',
+      label: 'Schema',
+      placeholder: 'public',
+      description: 'Schema of the table. Not used without one.',
+    },
+    {
+      key: 'table',
+      label: 'Table',
+      placeholder: 'orders',
+      description: 'The one table this source reads. Leave it empty to register only an inline catalog.',
+    },
+    {
+      key: 'tables',
+      label: 'Inline catalog tables',
+      kind: 'json',
+      placeholder: '[{"selector":"public.orders","display_name":"Orders"}]',
+      description: 'Optional JSON array used by discovery when a remote catalog endpoint is not configured.',
+    },
+  ],
+  credentialFields: [
+    { key: 'user', label: 'User', kind: 'username' },
+    { key: 'password', label: 'Password', kind: 'password' },
+  ],
+  table: { key: 'postgres_table', schemaField: 'schema', nameField: 'table' },
+  credentials: 'bound',
+  notes: [
+    'The table is read over the connection the connector service holds. Host, port and database are its settings, not the source\'s.',
+    'The user and password are saved as the new source\'s password credential once the source exists; every read of the table uses that credential.',
+    'Without a table, discovery lists the inline catalog.',
+  ],
+};
+
+export function initialConfigValues(template: ConnectorWizardTemplate) {
+  const values: Record<string, string> = {};
+  for (const field of template.configFields) {
+    if (field.defaultValue !== undefined) values[field.key] = field.defaultValue;
+  }
+  return values;
+}
+
+function parseJsonField(field: ConfigPanelField, raw: string) {
+  if (!raw.trim()) return undefined;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new Error(`${field.label} must be valid JSON.`);
+  }
+}
+
+function coerceFieldValue(field: ConfigPanelField, raw: string) {
+  if (field.kind === 'boolean') return raw === 'true';
+  if (!raw.trim()) return undefined;
+  if (field.kind === 'number') {
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) throw new Error(`${field.label} must be a number.`);
+    return parsed;
+  }
+  if (field.kind === 'json') return parseJsonField(field, raw);
+  return raw.trim();
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Writes the template's table under `sync`, or leaves the config alone without a table name. */
+function writeTable(
+  config: Record<string, unknown>,
+  table: NonNullable<ConnectorWizardTemplate['table']>,
+  configValues: Record<string, string>,
+) {
+  const name = (configValues[table.nameField] ?? '').trim();
+  if (!name) return;
+  const others = Object.keys(config).filter((key) => key !== 'sync');
+  if (others.length > 0) {
+    throw new Error(
+      `The config of a source with a table holds only the table. Clear the other settings (${others.join(', ')}), or clear the table to use them.`,
+    );
+  }
+  const schema = (configValues[table.schemaField] ?? '').trim() || 'public';
+  const sync = isRecord(config.sync) ? config.sync : {};
+  config.sync = { ...sync, [table.key]: { schema, name } };
+}
+
+export function buildSourceConfig(
+  template: ConnectorWizardTemplate,
+  configValues: Record<string, string>,
+  credentialValues: Record<string, string>,
+  advancedJson: string,
+) {
+  const config: Record<string, unknown> = {};
+  for (const field of template.configFields) {
+    if (field.key === template.table?.schemaField || field.key === template.table?.nameField) continue;
+    const raw = configValues[field.key] ?? '';
+    const value = coerceFieldValue(field, raw);
+    if (value !== undefined) config[field.key] = value;
+  }
+  if (template.credentials !== 'bound') {
+    for (const field of template.credentialFields) {
+      const raw = credentialValues[field.key] ?? '';
+      if (raw.trim()) config[field.key] = raw;
+    }
+  }
+  const trimmedAdvanced = advancedJson.trim();
+  if (trimmedAdvanced && trimmedAdvanced !== '{}') {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(trimmedAdvanced);
+    } catch {
+      throw new Error('Advanced config must be valid JSON.');
+    }
+    if (!isRecord(parsed)) {
+      throw new Error('Advanced config must be a JSON object.');
+    }
+    Object.assign(config, parsed);
+  }
+  if (template.table) writeTable(config, template.table, configValues);
+  return config;
+}
+
+export function requiredConfigMissing(template: ConnectorWizardTemplate, values: Record<string, string>) {
+  return template.configFields.some((field) => field.required && !(values[field.key] ?? '').trim());
+}
+
+/**
+ * Whether a template with a table would send an empty config: a PostgreSQL
+ * source is its table or what its other settings say (an inline catalog), so
+ * nothing is created until one of them is typed. A form that cannot be built
+ * is not empty: the click on "Create source" shows why.
+ */
+export function emptySourceConfig(
+  template: ConnectorWizardTemplate,
+  configValues: Record<string, string>,
+  advancedJson: string,
+) {
+  if (!template.table) return false;
+  try {
+    return Object.keys(buildSourceConfig(template, configValues, {}, advancedJson)).length === 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Why the typed login cannot be saved as a credential, or null when it can or when nothing was typed. */
+export function loginProblem(credentialValues: Record<string, string>): string | null {
+  const user = (credentialValues.user ?? '').trim();
+  const hasPassword = (credentialValues.password ?? '').length > 0;
+  if (user === '' && !hasPassword) return null;
+  if (user === '') return 'Enter the user of the login, or clear its password.';
+  if (!hasPassword) return 'Enter the password of the login, or clear its user.';
+  return null;
+}
+
+/**
+ * The login of a table source as the service reads it: a `password` credential
+ * whose value is the JSON `{"username":…,"password":…}`. It is the only place
+ * the user and the password go. Null when nothing was typed; a login missing
+ * one of the two is refused before any request is made.
+ */
+export function tableLogin(credentialValues: Record<string, string>): SetCredentialRequest | null {
+  const problem = loginProblem(credentialValues);
+  if (problem) throw new Error(problem);
+  const user = (credentialValues.user ?? '').trim();
+  const password = credentialValues.password ?? '';
+  if (user === '' && password === '') return null;
+  return { kind: 'password', value: JSON.stringify({ username: user, password }) };
+}
+
+/** The calls the wizard makes between creating a source and using it. */
+export interface SourceCreateApi {
+  createSource(body: CreateSourceRequest): Promise<Source>;
+  setCredential(sourceId: string, body: SetCredentialRequest): Promise<Credential>;
+}
+
+export type SourceCredentialState =
+  | { status: 'saving' }
+  | { status: 'bound'; credential: Credential }
+  | { status: 'not_saved' }
+  | { status: 'failed'; message: string };
+
+/**
+ * Creates the source, then saves `login` as the credential of the source that
+ * was created — of no other. A create that fails throws and nothing is bound.
+ * A create that succeeds is reported through `onCreated` before the login is
+ * saved, so the caller holds the new source's id whatever happens next: a
+ * login that is not saved is the returned state, never a throw, and a retry
+ * is `bindSourceCredential` on that same id — it does not create a source.
+ */
+export async function createSourceWithCredential(
+  api: SourceCreateApi,
+  request: CreateSourceRequest,
+  login: SetCredentialRequest | null,
+  onCreated: (source: Source) => void = () => {},
+): Promise<SourceCredentialState> {
+  const source = await api.createSource(request);
+  onCreated(source);
+  if (!login) return { status: 'not_saved' };
+  return bindSourceCredential(api, source.id, login);
+}
+
+/** Saves the login on the given source. A failure is the returned state: the source exists either way. */
+export async function bindSourceCredential(
+  api: Pick<SourceCreateApi, 'setCredential'>,
+  sourceId: string,
+  login: SetCredentialRequest,
+): Promise<SourceCredentialState> {
+  try {
+    return { status: 'bound', credential: await api.setCredential(sourceId, login) };
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : '';
+    return { status: 'failed', message: message || 'The service did not accept the credential.' };
+  }
+}

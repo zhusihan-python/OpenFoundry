@@ -2,8 +2,23 @@ import { useConnectorCatalog } from './useConnectorCatalog';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { CredentialsPanel, type CredentialPanelField } from '@/lib/components/data-connection/CredentialsPanel';
+import { CredentialsPanel } from '@/lib/components/data-connection/CredentialsPanel';
+import { SourceCredentialPanel } from '@/lib/components/data-connection/SourceCredentialPanel';
 import { TestConnectionPanel } from '@/lib/components/data-connection/TestConnectionPanel';
+import {
+  buildSourceConfig,
+  bindSourceCredential,
+  createSourceWithCredential,
+  emptySourceConfig,
+  initialConfigValues,
+  loginProblem,
+  POSTGRES_SOURCE_TEMPLATE,
+  requiredConfigMissing,
+  tableLogin,
+  type ConfigPanelField,
+  type ConnectorWizardTemplate,
+  type SourceCredentialState,
+} from '@/lib/components/data-connection/sourceWizard';
 import {
   CONNECTOR_FAMILY_ORDER,
   capabilityLabel,
@@ -12,28 +27,12 @@ import {
   type ConnectorCatalogEntry,
   type ConnectorFamily,
   type DiscoveredSource,
+  type SetCredentialRequest,
   type SourceWorker,
   type TestConnectionResult,
 } from '@/lib/api/data-connection';
 
 type Step = 'connector' | 'configure' | 'validate';
-type FieldKind = 'text' | 'number' | 'boolean' | 'json';
-
-interface ConfigPanelField {
-  key: string;
-  label: string;
-  kind?: FieldKind;
-  required?: boolean;
-  placeholder?: string;
-  description?: string;
-  defaultValue?: string;
-}
-
-interface ConnectorWizardTemplate {
-  configFields: ConfigPanelField[];
-  credentialFields: CredentialPanelField[];
-  notes: string[];
-}
 
 const STEP_LABELS: { key: Step; label: string }[] = [
   { key: 'connector', label: 'Connector' },
@@ -91,10 +90,14 @@ const SQL_FIELDS: ConfigPanelField[] = [
   },
 ];
 
-const SQL_CREDENTIALS: CredentialPanelField[] = [
+const SQL_CREDENTIALS: ConnectorWizardTemplate['credentialFields'] = [
   { key: 'user', label: 'User', kind: 'username', requiredForTest: true },
   { key: 'password', label: 'Password', kind: 'password', requiredForTest: true },
 ];
+
+/** The sentence of the credentials panel for a template whose values become the source's credential. */
+const BOUND_CREDENTIALS_NOTE =
+  "Saved as the new source's own credential once the source is created, and never written to its config. Masked in the form.";
 
 const DEFAULT_TEMPLATE: ConnectorWizardTemplate = {
   configFields: [
@@ -214,16 +217,8 @@ const TEMPLATES: Record<string, ConnectorWizardTemplate> = {
     ],
     notes: ['ADLS supports filesystem paths and private network routing through an agent.'],
   },
-  postgresql: {
-    configFields: SQL_FIELDS,
-    credentialFields: SQL_CREDENTIALS,
-    notes: ['PostgreSQL supports connection testing, discovery, virtual tables, and bulk registration.'],
-  },
-  postgres: {
-    configFields: SQL_FIELDS,
-    credentialFields: SQL_CREDENTIALS,
-    notes: ['PostgreSQL supports connection testing, discovery, virtual tables, and bulk registration.'],
-  },
+  postgresql: POSTGRES_SOURCE_TEMPLATE,
+  postgres: POSTGRES_SOURCE_TEMPLATE,
   mysql: {
     configFields: SQL_FIELDS,
     credentialFields: SQL_CREDENTIALS,
@@ -363,71 +358,6 @@ function templateFor(entry: ConnectorCatalogEntry): ConnectorWizardTemplate {
   return TEMPLATES[entry.type] ?? DEFAULT_TEMPLATE;
 }
 
-function initialConfigValues(template: ConnectorWizardTemplate) {
-  const values: Record<string, string> = {};
-  for (const field of template.configFields) {
-    if (field.defaultValue !== undefined) values[field.key] = field.defaultValue;
-  }
-  return values;
-}
-
-function parseJsonField(field: ConfigPanelField, raw: string) {
-  if (!raw.trim()) return undefined;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    throw new Error(`${field.label} must be valid JSON.`);
-  }
-}
-
-function coerceFieldValue(field: ConfigPanelField, raw: string) {
-  if (field.kind === 'boolean') return raw === 'true';
-  if (!raw.trim()) return undefined;
-  if (field.kind === 'number') {
-    const parsed = Number(raw);
-    if (!Number.isFinite(parsed)) throw new Error(`${field.label} must be a number.`);
-    return parsed;
-  }
-  if (field.kind === 'json') return parseJsonField(field, raw);
-  return raw.trim();
-}
-
-function buildSourceConfig(
-  template: ConnectorWizardTemplate,
-  configValues: Record<string, string>,
-  credentialValues: Record<string, string>,
-  advancedJson: string,
-) {
-  const config: Record<string, unknown> = {};
-  for (const field of template.configFields) {
-    const raw = configValues[field.key] ?? '';
-    const value = coerceFieldValue(field, raw);
-    if (value !== undefined) config[field.key] = value;
-  }
-  for (const field of template.credentialFields) {
-    const raw = credentialValues[field.key] ?? '';
-    if (raw.trim()) config[field.key] = raw;
-  }
-  const trimmedAdvanced = advancedJson.trim();
-  if (trimmedAdvanced && trimmedAdvanced !== '{}') {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(trimmedAdvanced);
-    } catch {
-      throw new Error('Advanced config must be valid JSON.');
-    }
-    if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
-      throw new Error('Advanced config must be a JSON object.');
-    }
-    Object.assign(config, parsed);
-  }
-  return config;
-}
-
-function requiredConfigMissing(template: ConnectorWizardTemplate, values: Record<string, string>) {
-  return template.configFields.some((field) => field.required && !(values[field.key] ?? '').trim());
-}
-
 export function NewSourcePage() {
   const catalog = useConnectorCatalog();
   const [query, setQuery] = useState('');
@@ -442,6 +372,9 @@ export function NewSourcePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [createdSourceId, setCreatedSourceId] = useState<string | null>(null);
+  // The login typed for the created source, and what became of saving it on that source.
+  const [login, setLogin] = useState<SetCredentialRequest | null>(null);
+  const [credentialState, setCredentialState] = useState<SourceCredentialState | null>(null);
   const [testResult, setTestResult] = useState<TestConnectionResult | null>(null);
   const [discovered, setDiscovered] = useState<DiscoveredSource[]>([]);
   const [selectedSelectors, setSelectedSelectors] = useState<Record<string, boolean>>({});
@@ -472,7 +405,19 @@ export function NewSourcePage() {
 
   const selectedTemplate = selected ? templateFor(selected) : DEFAULT_TEMPLATE;
   const canConfigure = Boolean(selected);
-  const canCreate = Boolean(selected && name.trim()) && !requiredConfigMissing(selectedTemplate, configValues) && !createdSourceId;
+  const bindsCredential = selectedTemplate.credentials === 'bound';
+  // Why the typed login cannot be saved, while it cannot.
+  const credentialIssue = bindsCredential ? loginProblem(credentialValues) : null;
+  // A PostgreSQL source is its table or its inline catalog: nothing is created until one of them is typed.
+  const sourceEmpty = Boolean(selectedTemplate.table) && emptySourceConfig(selectedTemplate, configValues, advancedJson);
+  const canCreate =
+    Boolean(selected && name.trim()) &&
+    !requiredConfigMissing(selectedTemplate, configValues) &&
+    !credentialIssue &&
+    !sourceEmpty &&
+    !createdSourceId;
+  // A login that was not saved is not passed over: nothing runs against the source until a retry saves it.
+  const credentialUnsaved = credentialState?.status === 'failed';
 
   function pick(entry: ConnectorCatalogEntry) {
     if (!entry.available) return;
@@ -485,6 +430,8 @@ export function NewSourcePage() {
     setAdvancedJson('{}');
     setError('');
     setCreatedSourceId(null);
+    setLogin(null);
+    setCredentialState(null);
     setTestResult(null);
     setDiscovered([]);
     setSelectedSelectors({});
@@ -504,20 +451,35 @@ export function NewSourcePage() {
     setBusy(true);
     setError('');
     try {
+      // Both are settled before anything is sent: a form that cannot be sent leaves no source behind.
       const config = buildSourceConfig(selectedTemplate, configValues, credentialValues, advancedJson);
-      const created = await dataConnection.createSource({
-        name: name.trim(),
-        connector_type: selected.type,
-        worker,
-        config,
-      });
-      setCreatedSourceId(created.id);
-      setStep('validate');
+      const typedLogin = bindsCredential ? tableLogin(credentialValues) : null;
+      const state = await createSourceWithCredential(
+        dataConnection,
+        { name: name.trim(), connector_type: selected.type, worker, config },
+        typedLogin,
+        (created) => {
+          // Held from the moment the source exists, so a login that is not saved can be retried on it.
+          setLogin(typedLogin);
+          setCreatedSourceId(created.id);
+          setCredentialState(typedLogin ? { status: 'saving' } : { status: 'not_saved' });
+          setStep('validate');
+        },
+      );
+      setCredentialState(state);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Create failed');
     } finally {
       setBusy(false);
     }
+  }
+
+  async function retryCredential() {
+    if (!createdSourceId || !login) return;
+    setBusy(true);
+    setCredentialState({ status: 'saving' });
+    setCredentialState(await bindSourceCredential(dataConnection, createdSourceId, login));
+    setBusy(false);
   }
 
   async function testConnection() {
@@ -827,7 +789,17 @@ export function NewSourcePage() {
               </div>
             </section>
 
-            <CredentialsPanel fields={selectedTemplate.credentialFields} values={credentialValues} onChange={patchCredentialValue} />
+            <CredentialsPanel
+              fields={selectedTemplate.credentialFields}
+              values={credentialValues}
+              onChange={patchCredentialValue}
+              note={bindsCredential ? BOUND_CREDENTIALS_NOTE : undefined}
+            />
+            {credentialIssue ? (
+              <p className="of-status-danger" style={{ margin: 0, padding: '8px 12px', borderRadius: 'var(--radius-md)', fontSize: 12 }}>
+                {credentialIssue}
+              </p>
+            ) : null}
 
             <details>
               <summary style={{ cursor: 'pointer', color: 'var(--text-strong)', fontWeight: 600 }}>
@@ -841,10 +813,15 @@ export function NewSourcePage() {
               />
             </details>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <button type="button" onClick={() => setStep('connector')} className="of-button">
                 Back
               </button>
+              {sourceEmpty ? (
+                <span className="of-text-muted" style={{ fontSize: 12 }}>
+                  Enter the table this source reads, or an inline catalog.
+                </span>
+              ) : null}
               <button type="button" onClick={() => void createSource()} disabled={busy || !canCreate} className="of-button of-button--primary">
                 {busy ? 'Creating...' : 'Create source'}
               </button>
@@ -891,9 +868,22 @@ export function NewSourcePage() {
 
       {step === 'validate' && createdSourceId ? (
         <div style={{ display: 'grid', gap: 16 }}>
-          <TestConnectionPanel sourceId={createdSourceId} result={testResult} busy={busy} onTest={() => void testConnection()}>
+          {bindsCredential ? (
+            <SourceCredentialPanel
+              state={credentialState ?? { status: 'saving' }}
+              busy={busy}
+              onRetry={() => void retryCredential()}
+            />
+          ) : null}
+          <TestConnectionPanel
+            sourceId={createdSourceId}
+            result={testResult}
+            busy={busy}
+            blocked={credentialUnsaved}
+            onTest={() => void testConnection()}
+          >
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" onClick={() => void discover()} disabled={busy} className="of-button">
+              <button type="button" onClick={() => void discover()} disabled={busy || credentialUnsaved} className="of-button">
                 Discover sources
               </button>
               <Link to={`/data-connection/sources/${createdSourceId}`} className="of-button">
