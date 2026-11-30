@@ -23,6 +23,8 @@ interface CredentialsPanelProps {
   fields: CredentialPanelField[];
   values: Record<string, string>;
   disabled?: boolean;
+  /** Replaces the sentence on where the values go, for a connector whose values go elsewhere. */
+  note?: string;
   onChange: (key: string, value: string) => void;
 }
 
@@ -30,7 +32,7 @@ function inputType(kind: CredentialInputKind) {
   return kind === 'username' ? 'text' : 'password';
 }
 
-export function CredentialsPanel({ fields, values, disabled = false, onChange }: CredentialsPanelProps) {
+export function CredentialsPanel({ fields, values, disabled = false, note, onChange }: CredentialsPanelProps) {
   if (fields.length === 0) {
     return (
       <section style={{ display: 'grid', gap: 6 }}>
@@ -47,7 +49,7 @@ export function CredentialsPanel({ fields, values, disabled = false, onChange }:
       <div>
         <p className="of-eyebrow">Credentials</p>
         <p className="of-text-muted" style={{ margin: '4px 0 0', fontSize: 12 }}>
-          Values are sent only when the source is created and are masked in the form.
+          {note ?? 'Values are sent only when the source is created and are masked in the form.'}
         </p>
       </div>
 
