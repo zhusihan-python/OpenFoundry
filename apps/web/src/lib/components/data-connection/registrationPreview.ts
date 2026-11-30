@@ -99,6 +99,23 @@ export function postgresCapabilityDescription(source: ConfiguredSource): string 
   return `Register ${table.schema}.${table.name} to preview rows from PostgreSQL. Reading requires valid credentials and network access.`;
 }
 
+/**
+ * The line the Bulk register dialog adds when every selected entry of a
+ * PostgreSQL source is a catalog entry: a name that can be registered but,
+ * as long as the source has no table of its own, never previewed. Null for
+ * a selection with the configured table in it, for no selection, and for
+ * every other connector.
+ */
+export function bulkRegisterCatalogNote(
+  source: ConfiguredSource,
+  selection: Pick<DiscoveredSource, 'selector'>[],
+): string | null {
+  if (!isPostgresSource(source) || selection.length === 0) return null;
+  if (selection.some((entry) => canPreviewRegistration(source, entry))) return null;
+  const subject = selection.length === 1 ? 'This catalog entry can' : 'These catalog entries can';
+  return `${subject} be registered. To preview PostgreSQL rows, configure a source table.`;
+}
+
 /** The chips of the Capabilities tab: no virtual tables for a PostgreSQL source, which has none on this page. */
 export function capabilityChipsOf(
   source: ConfiguredSource,

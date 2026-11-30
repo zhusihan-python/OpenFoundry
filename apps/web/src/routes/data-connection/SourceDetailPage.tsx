@@ -9,6 +9,7 @@ import { RegistrationPreviewRow } from '@/lib/components/data-connection/Registr
 import { VirtualTablesTab } from '@/lib/components/data-connection/VirtualTablesTab';
 import {
   POSTGRES_DISCOVERY_PROVENANCE,
+  bulkRegisterCatalogNote,
   canPreviewRegistration,
   capabilityChipsOf,
   discoveredEntryLabels,
@@ -113,6 +114,8 @@ export function SourceDetailPage() {
   const postgresKind = source ? postgresSourceKind(source) : null;
   const virtualTableProvider = source ? virtualTableProviderFor(source.connector_type) : null;
   const selectedDiscovered = discovered.filter((d) => selectedSelectors[d.selector]);
+  // The Bulk register dialog's line about the selection; null unless every selected entry is a catalog entry.
+  const bulkCatalogNote = source ? bulkRegisterCatalogNote(source, selectedDiscovered) : null;
 
   async function loadOverview() {
     setLoading(true);
@@ -769,6 +772,8 @@ export function SourceDetailPage() {
                 Close
               </button>
             </header>
+
+            {bulkCatalogNote && <p className="of-text-muted" style={{ fontSize: 12 }}>{bulkCatalogNote}</p>}
 
             <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
               <label style={{ fontSize: 12, display: 'grid', gap: 4 }}>

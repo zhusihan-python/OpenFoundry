@@ -14,6 +14,7 @@ import {
 import {
   POSTGRES_DISCOVERY_PROVENANCE,
   REGISTRATION_PREVIEW_LIMIT,
+  bulkRegisterCatalogNote,
   canPreviewRegistration,
   capabilityChipsOf,
   discoveredEntryLabels,
@@ -285,6 +286,56 @@ describe('discoveredEntryLabels', () => {
 
   it('says of the result line of Discover where the list comes from', () => {
     expect(POSTGRES_DISCOVERY_PROVENANCE).toBe("The list comes from this source's configuration; the database was not contacted.");
+  });
+});
+
+describe('bulkRegisterCatalogNote', () => {
+  const ONE = 'This catalog entry can be registered. To preview PostgreSQL rows, configure a source table.';
+  const MANY = 'These catalog entries can be registered. To preview PostgreSQL rows, configure a source table.';
+
+  it('says of one catalog entry of a PostgreSQL source that it can be registered, and how to get a preview', () => {
+    expect(bulkRegisterCatalogNote(ORDERS_CATALOG, [entry('sales.orders')])).toBe(ONE);
+    // Another table of a table source is not the table the source reads.
+    expect(bulkRegisterCatalogNote(ORDERS, [entry('sales.order_history')])).toBe(ONE);
+    expect(bulkRegisterCatalogNote({ ...ORDERS_CATALOG, connector_type: 'postgres' }, [entry('sales.orders')])).toBe(ONE);
+  });
+
+  it('speaks of the entries in the plural when more than one is selected', () => {
+    expect(bulkRegisterCatalogNote(ORDERS_CATALOG, [entry('sales.orders'), entry('sales.order_history')])).toBe(MANY);
+  });
+
+  it('says nothing of a selection with the configured table in it', () => {
+    expect(bulkRegisterCatalogNote(ORDERS, [entry('orders')])).toBeNull();
+    expect(bulkRegisterCatalogNote(ORDERS, [entry('sales.orders')])).toBeNull();
+    expect(bulkRegisterCatalogNote(HISTORY, [entry('order sync')])).toBeNull();
+    // The configured table among other names.
+    expect(bulkRegisterCatalogNote(ORDERS, [entry('orders'), entry('sales.order_history')])).toBeNull();
+  });
+
+  it('says nothing of no selection', () => {
+    expect(bulkRegisterCatalogNote(ORDERS_CATALOG, [])).toBeNull();
+  });
+
+  it.each(OTHER_CONNECTORS)('says nothing of the connector type %j', (connector_type) => {
+    const source = { ...ORDERS_CATALOG, connector_type };
+
+    expect(bulkRegisterCatalogNote(source, [entry('sales.orders')])).toBeNull();
+    expect(bulkRegisterCatalogNote(source, [entry('sales.orders'), entry('sales.order_history')])).toBeNull();
+  });
+
+  it('agrees selection by selection with canPreviewRegistration: the line comes exactly when no selected entry has the preview', () => {
+    const sources = [ORDERS, HISTORY, ORDERS_CATALOG];
+    const selectors = ['orders', 'sales.orders', 'order sync', 'sales.order_history', 'orders-catalog'];
+
+    for (const source of sources) {
+      for (const first of selectors) {
+        for (const second of [...selectors, null]) {
+          const selection = second === null ? [entry(first)] : [entry(first), entry(second)];
+          const previewable = selection.some((item) => canPreviewRegistration(source, item));
+          expect(bulkRegisterCatalogNote(source, selection) !== null).toBe(!previewable);
+        }
+      }
+    }
   });
 });
 
