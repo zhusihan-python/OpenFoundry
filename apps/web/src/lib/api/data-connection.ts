@@ -79,7 +79,8 @@ export interface Source {
   id: string;
   name: string;
   connector_type: string;
-  worker: SourceWorker;
+  /** Absent on the wire: the service's `Connection` has no worker. */
+  worker?: SourceWorker;
   status: SourceStatus;
   last_sync_at: string | null;
   created_at: string;
@@ -752,6 +753,25 @@ export function filterCatalog(
     if (entry.name.toLowerCase().includes(q)) return true;
     if (entry.capabilities.some((cap) => cap.toLowerCase().includes(q))) return true;
     return false;
+  });
+}
+
+/**
+ * The sources list: the sources that pass the status filter and whose name,
+ * id, connector type, worker or status contains the query, case-insensitively.
+ * A source without `worker` cannot match on it.
+ */
+export function filterSources(
+  sources: Source[],
+  query: string,
+  statusFilter: SourceStatus | 'all',
+): Source[] {
+  const needle = query.trim().toLowerCase();
+  return sources.filter((source) => {
+    if (statusFilter !== 'all' && source.status !== statusFilter) return false;
+    if (!needle) return true;
+    return [source.name, source.id, source.connector_type, source.worker, source.status]
+      .some((value) => value?.toLowerCase().includes(needle));
   });
 }
 
