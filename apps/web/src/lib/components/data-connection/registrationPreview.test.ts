@@ -5,13 +5,20 @@ import { ApiError } from '@/lib/api/client';
 import {
   dataConnection,
   type ConnectionRegistration,
+  type ConnectorCapability,
+  type DiscoveredSource,
   type RegistrationQueryResponse,
   type Source,
 } from '@/lib/api/data-connection';
 
 import {
+  POSTGRES_DISCOVERY_PROVENANCE,
   REGISTRATION_PREVIEW_LIMIT,
   canPreviewRegistration,
+  capabilityChipsOf,
+  discoveredEntryLabels,
+  postgresCapabilityDescription,
+  postgresSourceKind,
   previewCell,
   registrationPreviewMutation,
   registrationPreviewView,
@@ -21,6 +28,17 @@ import {
 
 type Configured = Pick<Source, 'name' | 'connector_type' | 'config'>;
 type Config = Source['config'];
+type Entry = Pick<DiscoveredSource, 'selector' | 'supports_sync' | 'supports_zero_copy'>;
+
+/** A PostgreSQL source that only lists `sales.orders` as a name to register: no `sync.postgres_table`, no rows. */
+const ORDERS_CATALOG: Configured = {
+  name: 'orders-catalog',
+  connector_type: 'postgresql',
+  config: { tables: [{ selector: 'sales.orders' }] },
+};
+/** A discovered entry as the service answers it for either PostgreSQL source: both flags on. */
+const entry = (selector: string, flags: Partial<Entry> = {}): Entry => ({ selector, supports_sync: true, supports_zero_copy: true, ...flags });
+const OTHER_CONNECTORS = ['mysql', 's3', 'snowflake', 'databricks', 'rest_api', ''];
 
 /** The `orders` source of a list answer captured from the service (data-connection.test.ts): a PostgreSQL connection named `orders`, configured with `sales.orders`. */
 const ORDERS: Configured = {
@@ -149,6 +167,124 @@ describe('canPreviewRegistration', () => {
 
     expect(canPreviewRegistration({ ...ORDERS, config }, SALES_ORDERS)).toBe(true);
     expect(canPreviewRegistration({ ...ORDERS, config }, registration('orders'))).toBe(true);
+  });
+});
+
+describe('postgresSourceKind', () => {
+  it('is table for a source with a configured table, whatever the source is called', () => {
+    expect(postgresSourceKind(ORDERS)).toBe('table');
+    expect(postgresSourceKind(HISTORY)).toBe('table');
+  });
+
+  it('is catalog for a PostgreSQL source without a configured table', () => {
+    const table = { schema: 'sales', name: 'orders' };
+    const sources: Configured[] = [
+      ORDERS_CATALOG,
+      { ...ORDERS, config: { sync: { postgres_table: 'sales.orders' } } },
+      { ...ORDERS, config: { sync: { postgres_table: table }, tables: [{ selector: 'orders' }] } },
+      { ...ORDERS, config: { tables: [{ selector: 'sales.orders', sample_rows: [{ order_id: '0023' }] }] } },
+      { ...ORDERS, config: {} },
+      { ...ORDERS, config: undefined },
+      { ...ORDERS, connector_type: 'PostgreSQL', config: { tables: [{ selector: 'sales.orders' }] } },
+      { ...ORDERS, connector_type: ' Postgres ', config: { tables: [{ selector: 'sales.orders' }] } },
+    ];
+
+    for (const source of sources) {
+      expect(postgresSourceKind(source)).toBe('catalog');
+    }
+  });
+
+  it.each(OTHER_CONNECTORS)('is null for the connector type %j, table or not: the page keeps its texts', (connector_type) => {
+    for (const config of [ORDERS.config, ORDERS_CATALOG.config]) {
+      expect(postgresSourceKind({ ...ORDERS, connector_type, config })).toBeNull();
+      expect(postgresCapabilityDescription({ ...ORDERS, connector_type, config })).toBeNull();
+    }
+  });
+});
+
+describe('postgresCapabilityDescription', () => {
+  it('tells a source with a configured table to register that table to preview rows, and that the read can fail', () => {
+    expect(postgresCapabilityDescription(ORDERS)).toBe(
+      'Register sales.orders to preview rows from PostgreSQL. Reading requires valid credentials and network access.',
+    );
+    expect(postgresCapabilityDescription(HISTORY)).toBe(
+      'Register sales.order_history to preview rows from PostgreSQL. Reading requires valid credentials and network access.',
+    );
+  });
+
+  it('tells a source without a table to register its catalog entries, and where a preview comes from', () => {
+    expect(postgresCapabilityDescription(ORDERS_CATALOG)).toBe(
+      'Register catalog entries in the Registrations tab. To preview PostgreSQL rows, configure a source table.',
+    );
+  });
+
+  it.each([ORDERS, HISTORY, ORDERS_CATALOG])('promises no connection, read or sync of the source $name', (source) => {
+    expect(postgresCapabilityDescription(source)).not.toMatch(/connected|zero-copy|virtual table|succeed|sync/i);
+  });
+});
+
+describe('capabilityChipsOf', () => {
+  it('leaves virtual tables out for a PostgreSQL source, table or catalog, and keeps the rest in order', () => {
+    const capabilities: ConnectorCapability[] = ['batch_sync', 'exploration', 'virtual_table'];
+
+    expect(capabilityChipsOf(ORDERS, capabilities)).toEqual(['batch_sync', 'exploration']);
+    expect(capabilityChipsOf(ORDERS_CATALOG, capabilities)).toEqual(['batch_sync', 'exploration']);
+    expect(capabilityChipsOf(ORDERS_CATALOG, ['virtual_table'])).toEqual([]);
+  });
+
+  it.each(OTHER_CONNECTORS)('keeps the chips of the connector type %j as they are', (connector_type) => {
+    const capabilities: ConnectorCapability[] = ['exploration', 'virtual_table'];
+
+    expect(capabilityChipsOf({ ...ORDERS_CATALOG, connector_type }, capabilities)).toBe(capabilities);
+  });
+});
+
+describe('discoveredEntryLabels', () => {
+  const note = (table: string) => `Configured table ${table}: register it to get "Preview data" on its registration.`;
+  const CATALOG = { modes: [], note: 'Catalog entry: registrable only. No table is read for it, so there is no preview.' };
+
+  it('marks the entry whose registration will carry Preview data as the configured table, in sync mode and never zero-copy', () => {
+    const expected = { modes: ['sync'], note: note('sales.orders') };
+
+    // Whatever flags the service answers with.
+    for (const flags of [{}, { supports_zero_copy: false }, { supports_sync: false, supports_zero_copy: false }]) {
+      expect(discoveredEntryLabels(ORDERS, entry('orders', flags))).toEqual(expected);
+      expect(discoveredEntryLabels(ORDERS, entry('sales.orders', flags))).toEqual(expected);
+    }
+    expect(discoveredEntryLabels(HISTORY, entry('order sync'))).toEqual({ modes: ['sync'], note: note('sales.order_history') });
+  });
+
+  it('marks every entry of a PostgreSQL source without a table as registrable only, with no mode', () => {
+    expect(discoveredEntryLabels(ORDERS_CATALOG, entry('sales.orders'))).toEqual(CATALOG);
+    expect(discoveredEntryLabels(ORDERS_CATALOG, entry('orders-catalog'))).toEqual(CATALOG);
+    // Another table of a table source is not the table the source reads.
+    expect(discoveredEntryLabels(ORDERS, entry('sales.order_history'))).toEqual(CATALOG);
+  });
+
+  it('agrees with canPreviewRegistration entry by entry: the entry with a mode is the one with the preview', () => {
+    const sources = [ORDERS, HISTORY, ORDERS_CATALOG];
+    const selectors = ['orders', 'sales.orders', 'order sync', 'sales.order_history', 'orders-catalog'];
+
+    for (const source of sources) {
+      for (const selector of selectors) {
+        const labels = discoveredEntryLabels(source, entry(selector));
+        expect(labels.modes.length > 0).toBe(canPreviewRegistration(source, { selector }));
+        expect(labels.note.startsWith('Configured table ')).toBe(canPreviewRegistration(source, { selector }));
+      }
+    }
+  });
+
+  it.each(OTHER_CONNECTORS)('shows the connector type %j what the service reports of the entry, and no line', (connector_type) => {
+    const source = { ...ORDERS_CATALOG, connector_type };
+
+    expect(discoveredEntryLabels(source, entry('sales.orders'))).toEqual({ modes: ['zero-copy', 'sync'], note: '' });
+    expect(discoveredEntryLabels(source, entry('sales.orders', { supports_zero_copy: false }))).toEqual({ modes: ['sync'], note: '' });
+    expect(discoveredEntryLabels(source, entry('sales.orders', { supports_sync: false }))).toEqual({ modes: ['zero-copy'], note: '' });
+    expect(discoveredEntryLabels(source, entry('sales.orders', { supports_sync: false, supports_zero_copy: false }))).toEqual({ modes: [], note: '' });
+  });
+
+  it('says of the result line of Discover where the list comes from', () => {
+    expect(POSTGRES_DISCOVERY_PROVENANCE).toBe("The list comes from this source's configuration; the database was not contacted.");
   });
 });
 
