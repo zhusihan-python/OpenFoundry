@@ -1,10 +1,13 @@
 import { useSourceCatalogEntry } from './useConnectorCatalog';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useMutation } from '@tanstack/react-query';
 
 import { Tabs } from '@/lib/components/Tabs';
+import { RegistrationPreviewRow } from '@/lib/components/data-connection/RegistrationPreviewRow';
 import { VirtualTablesTab } from '@/lib/components/data-connection/VirtualTablesTab';
+import { canPreviewRegistration, registrationPreviewMutation } from '@/lib/components/data-connection/registrationPreview';
 import {
   capabilityLabel,
   dataConnection,
@@ -84,6 +87,8 @@ export function SourceDetailPage() {
   const [bulkDialogOpen, setBulkDialogOpen] = useState(false);
   const [registrationMessage, setRegistrationMessage] = useState('');
   const [registrationErrors, setRegistrationErrors] = useState<Array<{ selector: string; error: string }>>([]);
+  // The one preview state of the registrations table: a row shows it only while it is that row's own.
+  const registrationPreview = useMutation(registrationPreviewMutation);
 
   // syncs / runs
   const [syncs, setSyncs] = useState<BatchSyncDef[]>([]);
@@ -542,25 +547,42 @@ export function SourceDetailPage() {
                   </thead>
                   <tbody>
                     {registrations.map((registration) => (
-                      <tr key={registration.id}>
-                        <td style={tableCellStyle}>
-                          <strong>{registration.display_name || registration.selector}</strong>
-                          <div style={{ color: 'var(--text-muted)' }}>{registration.source_kind ?? '-'}</div>
-                        </td>
-                        <td style={{ ...tableCellStyle, fontFamily: 'var(--font-mono)' }}>{registration.selector}</td>
-                        <td style={tableCellStyle}>{registration.registration_mode ?? '-'}</td>
-                        <td style={{ ...tableCellStyle, fontFamily: 'var(--font-mono)' }}>{registration.target_dataset_id ?? '-'}</td>
-                        <td style={tableCellStyle}>
-                          {registration.auto_sync ? <span className="of-chip">auto sync</span> : null}
-                          {registration.update_detection ? <span className="of-chip" style={{ marginLeft: registration.auto_sync ? 4 : 0 }}>updates</span> : null}
-                          {!registration.auto_sync && !registration.update_detection ? '-' : null}
-                        </td>
-                        <td style={tableCellStyle}>
-                          <button type="button" onClick={() => void deleteRegistration(registration.id)} disabled={busy} className="of-button" style={{ fontSize: 11, color: '#b91c1c', borderColor: '#fecaca' }}>
-                            Delete
-                          </button>
-                        </td>
-                      </tr>
+                      <Fragment key={registration.id}>
+                        <tr>
+                          <td style={tableCellStyle}>
+                            <strong>{registration.display_name || registration.selector}</strong>
+                            <div style={{ color: 'var(--text-muted)' }}>{registration.source_kind ?? '-'}</div>
+                          </td>
+                          <td style={{ ...tableCellStyle, fontFamily: 'var(--font-mono)' }}>{registration.selector}</td>
+                          <td style={tableCellStyle}>{registration.registration_mode ?? '-'}</td>
+                          <td style={{ ...tableCellStyle, fontFamily: 'var(--font-mono)' }}>{registration.target_dataset_id ?? '-'}</td>
+                          <td style={tableCellStyle}>
+                            {registration.auto_sync ? <span className="of-chip">auto sync</span> : null}
+                            {registration.update_detection ? <span className="of-chip" style={{ marginLeft: registration.auto_sync ? 4 : 0 }}>updates</span> : null}
+                            {!registration.auto_sync && !registration.update_detection ? '-' : null}
+                          </td>
+                          <td style={tableCellStyle}>
+                            {canPreviewRegistration(source, registration) ? (
+                              <button
+                                type="button"
+                                onClick={() => registrationPreview.mutate({ sourceId: id, registrationId: registration.id })}
+                                disabled={busy}
+                                className="of-button"
+                                style={{ fontSize: 11, marginRight: 6 }}
+                              >
+                                Preview data
+                              </button>
+                            ) : null}
+                            <button type="button" onClick={() => void deleteRegistration(registration.id)} disabled={busy} className="of-button" style={{ fontSize: 11, color: '#b91c1c', borderColor: '#fecaca' }}>
+                              Delete
+                            </button>
+                          </td>
+                        </tr>
+                        <RegistrationPreviewRow
+                          request={{ sourceId: id, registrationId: registration.id }}
+                          result={registrationPreview}
+                        />
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>
