@@ -81,6 +81,8 @@ export interface Source {
   connector_type: string;
   /** Absent on the wire: the service's `Connection` has no worker. */
   worker?: SourceWorker;
+  /** The service's `Connection.config`, as stored. */
+  config?: Record<string, unknown> | null;
   status: SourceStatus;
   last_sync_at: string | null;
   created_at: string;
@@ -361,6 +363,22 @@ export interface ConnectionRegistration {
   updated_at: string;
 }
 
+/**
+ * Wire shape of `POST .../registrations/{id}/query`, the JSON answer of the
+ * service's `models.VirtualTableQueryResponse`. `rows` are objects keyed by
+ * column. Without rows there are no columns to infer, and `columns` is then
+ * the service's fallback pair rather than the table's columns.
+ */
+export interface RegistrationQueryResponse {
+  selector: string;
+  mode: string;
+  columns: string[];
+  row_count: number;
+  rows: Record<string, unknown>[];
+  source_signature?: string | null;
+  metadata: unknown;
+}
+
 // ---------------------------------------------------------------------------
 // REST surface
 // ---------------------------------------------------------------------------
@@ -447,6 +465,13 @@ export const dataConnection = {
   },
   deleteRegistration(sourceId: string, registrationId: string): Promise<void> {
     return api.delete(`${BASE}/sources/${sourceId}/registrations/${registrationId}`);
+  },
+  /** Reads a registered table live. The service clamps `limit` to 1..500 (default 10). */
+  queryRegistration(sourceId: string, registrationId: string, limit: number): Promise<RegistrationQueryResponse> {
+    return api.post(
+      `${BASE}/sources/${encodeURIComponent(sourceId)}/registrations/${encodeURIComponent(registrationId)}/query`,
+      { limit },
+    );
   },
 
   // Credentials ------------------------------------------------------------
