@@ -57,7 +57,7 @@ type ConfigInferred struct {
 
 var availableConnectorTypes = map[string]struct{}{
 	"postgresql": {}, "mysql": {}, "s3": {}, "azure_blob": {}, "adls": {}, "onelake": {},
-	"gcs": {}, "google_cloud_storage": {}, "generic": {}, "snowflake": {}, "databricks": {},
+	"generic": {}, "snowflake": {}, "databricks": {},
 	"bigquery": {}, "parquet": {}, "rest_api": {}, "csv": {}, "json": {}, "kafka": {},
 	"kinesis": {}, "iot": {}, "sap": {}, "streaming_kafka": {}, "streaming_kinesis": {},
 	"streaming_sqs": {}, "streaming_pubsub": {}, "streaming_aveva_pi": {}, "streaming_external": {},

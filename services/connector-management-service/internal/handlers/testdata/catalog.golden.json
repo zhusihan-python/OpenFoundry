@@ -198,7 +198,7 @@
         "foundry",
         "agent"
       ],
-      "available": true
+      "available": false
     },
     {
       "type": "google_cloud_storage",
@@ -211,7 +211,7 @@
         "foundry",
         "agent"
       ],
-      "available": true
+      "available": false
     },
     {
       "type": "parquet",
