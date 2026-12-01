@@ -112,6 +112,9 @@ export function SourceDetailPage() {
   const catalogEntry = useSourceCatalogEntry(source);
   // Null for every other connector, whose tab and discovery table read as before.
   const postgresKind = source ? postgresSourceKind(source) : null;
+  // PostgreSQL zero_copy has no sync to run: Auto sync is shown and sent as off, while the user's choice is kept for sync.
+  const postgresZeroCopy = postgresKind !== null && registrationMode === 'zero_copy';
+  const effectiveAutoSync = postgresZeroCopy ? false : autoSync;
   const virtualTableProvider = source ? virtualTableProviderFor(source.connector_type) : null;
   const selectedDiscovered = discovered.filter((d) => selectedSelectors[d.selector]);
   // The Bulk register dialog's line about the selection; null unless every selected entry is a catalog entry.
@@ -267,7 +270,7 @@ export function SourceDetailPage() {
       display_name: discoveredLabel(item),
       source_kind: item.source_kind ?? undefined,
       registration_mode: registrationMode,
-      auto_sync: autoSync,
+      auto_sync: effectiveAutoSync,
       update_detection: updateDetection,
       target_dataset_id: target || undefined,
       metadata: item.metadata ?? undefined,
@@ -791,7 +794,13 @@ export function SourceDetailPage() {
 
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12 }}>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <input type="checkbox" checked={autoSync} onChange={(event) => setAutoSync(event.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={effectiveAutoSync}
+                  onChange={(event) => setAutoSync(event.target.checked)}
+                  disabled={postgresZeroCopy}
+                  aria-describedby={postgresZeroCopy ? 'source-bulk-register-auto-sync-hint' : undefined}
+                />
                 Auto sync
               </label>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -799,6 +808,12 @@ export function SourceDetailPage() {
                 Update detection
               </label>
             </div>
+
+            {postgresZeroCopy && (
+              <p id="source-bulk-register-auto-sync-hint" className="of-text-muted" style={{ fontSize: 12 }}>
+                Zero-copy queries read directly from the configured PostgreSQL table.
+              </p>
+            )}
 
             <div style={{ overflow: 'auto', border: '1px solid var(--border-subtle)', borderRadius: 8, maxHeight: 260 }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
