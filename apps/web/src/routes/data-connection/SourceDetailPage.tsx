@@ -786,10 +786,23 @@ export function SourceDetailPage() {
                   <option value="zero_copy">zero_copy</option>
                 </select>
               </label>
-              <label style={{ fontSize: 12, display: 'grid', gap: 4 }}>
-                Target dataset id
-                <input value={targetDatasetId} onChange={(event) => setTargetDatasetId(event.target.value)} placeholder="optional UUID" className="of-input" />
-              </label>
+              <div>
+                <label style={{ fontSize: 12, display: 'grid', gap: 4 }}>
+                  Target dataset id
+                  <input
+                    value={targetDatasetId}
+                    onChange={(event) => setTargetDatasetId(event.target.value)}
+                    placeholder="optional UUID"
+                    className="of-input"
+                    aria-describedby={postgresZeroCopy ? 'source-bulk-register-target-dataset-id-hint' : undefined}
+                  />
+                </label>
+                {postgresZeroCopy && (
+                  <p id="source-bulk-register-target-dataset-id-hint" className="of-text-muted" style={{ fontSize: 12 }}>
+                    If provided, the target ID is saved with the registration. Queries require a configured PostgreSQL source table and read it directly without writing to the target dataset.
+                  </p>
+                )}
+              </div>
             </div>
 
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12 }}>
