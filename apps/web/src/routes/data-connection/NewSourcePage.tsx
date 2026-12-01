@@ -381,7 +381,12 @@ export function NewSourcePage() {
   const navigate = useNavigate();
 
   const filtered = useMemo(
-    () => filterCatalog(catalog, query).filter((entry) => familyFilter === 'All' || catalogFamily(entry) === familyFilter),
+    () => {
+      const hasPostgreSQL = catalog.some((entry) => entry.type === 'postgresql');
+      return filterCatalog(catalog, query).filter((entry) =>
+        !(hasPostgreSQL && entry.type === 'postgres') && (familyFilter === 'All' || catalogFamily(entry) === familyFilter),
+      );
+    },
     [catalog, query, familyFilter],
   );
 
