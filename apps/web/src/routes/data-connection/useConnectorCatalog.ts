@@ -27,6 +27,7 @@ export function useSourceCatalogEntry(source: Source | null | undefined) {
   const effective = capabilities.isError ? undefined : capabilities.data?.capabilities;
   return {
     ...entry,
+    supportsConnectionTesting: effective?.supports_connection_testing,
     capabilities: entry.capabilities.filter((item) => {
       if (item === 'batch_sync') return effective?.native_snapshot_sync;
       if (item === 'virtual_table') return effective?.supports_zero_copy;

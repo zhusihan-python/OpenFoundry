@@ -411,7 +411,7 @@ function sourceListItems(payload: unknown): Source[] {
 
 export const dataConnection = {
   // Catalog ----------------------------------------------------------------
-  getSourceCapabilities(id: string): Promise<{ capabilities: { native_snapshot_sync: boolean; supports_discovery: boolean; supports_zero_copy: boolean; supports_cdc: boolean } }> {
+  getSourceCapabilities(id: string): Promise<{ capabilities: { native_snapshot_sync: boolean; supports_connection_testing: boolean; supports_discovery: boolean; supports_zero_copy: boolean; supports_cdc: boolean } }> {
     return api.get(`${BASE}/sources/${encodeURIComponent(id)}/capabilities`);
   },
 
@@ -593,7 +593,7 @@ export const FALLBACK_CONNECTOR_CATALOG: ConnectorCatalogEntry[] = [
     description: 'Stream parquet/csv/json objects directly from a GCS bucket.',
     capabilities: ['batch_sync', 'virtual_table', 'exploration', 'file_export'],
     workers: ['foundry'],
-    available: true,
+    available: false,
     family: 'Storage',
   },
   {

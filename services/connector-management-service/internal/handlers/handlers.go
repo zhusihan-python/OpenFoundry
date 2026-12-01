@@ -288,7 +288,28 @@ func (h *Handlers) notImplemented(w http.ResponseWriter, r *http.Request, code s
 }
 
 func (h *Handlers) GetConnectorCatalog(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, models.BuildGalleryCatalog(models.SnapshotRuntimes{MySQL: h.Config.MySQLSyncEndpoint != "", S3: h.Config.S3SyncEndpoint != "", Postgres: h.Config.PostgresSyncEndpoint != ""}))
+	catalog := models.BuildGalleryCatalog(models.SnapshotRuntimes{MySQL: h.Config.MySQLSyncEndpoint != "", S3: h.Config.S3SyncEndpoint != "", Postgres: h.Config.PostgresSyncEndpoint != ""})
+	for i := range catalog.Connectors {
+		entry := &catalog.Connectors[i]
+		switch entry.Type {
+		case "gcs", "google_cloud_storage":
+			entry.Available = h.hasConnectionTester(entry.Type)
+		}
+	}
+	writeJSON(w, http.StatusOK, catalog)
+}
+
+// Match the exact registry key and optional interface used by TestConnection.
+func (h *Handlers) hasConnectionTester(connectorType string) bool {
+	if h.AdapterRegistry == nil {
+		return false
+	}
+	adapter, err := h.AdapterRegistry.Lookup(connectorType)
+	if err != nil {
+		return false
+	}
+	_, ok := adapter.(connectionTestAdapter)
+	return ok
 }
 
 func (h *Handlers) GetConnectorContracts(w http.ResponseWriter, r *http.Request) {
@@ -373,6 +394,8 @@ func (h *Handlers) connectionEffectiveCapabilities(connection models.Connection,
 		FoundryCompute:              models.FoundryCompute{PythonSingleNode: true, PythonSpark: true, PipelineBuilderSingleNode: true, PipelineBuilderSpark: true},
 	}
 	switch connectorTypeKey(connection.ConnectorType) {
+	case "gcs", "google_cloud_storage":
+		effective.SupportsConnectionTesting = h.hasConnectionTester(connection.ConnectorType)
 	case "rest_api":
 		source, err := models.ParseRESTAPISourceConfig(connection.Config)
 		effective.NativeSnapshotSync = err == nil && source.Sync != nil
