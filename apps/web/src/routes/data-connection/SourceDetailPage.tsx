@@ -110,8 +110,8 @@ export function SourceDetailPage() {
   const [mediaSyncs, setMediaSyncs] = useState<MediaSetSyncDef[]>([]);
 
   const catalogEntry = useSourceCatalogEntry(source);
-  const isGcs = ['gcs', 'google_cloud_storage'].includes(source?.connector_type.trim().toLowerCase() ?? '');
-  const gcsTestUnavailable = isGcs && !catalogEntry?.supportsConnectionTesting;
+  const needsRegisteredTester = ['gcs', 'google_cloud_storage', 'azure_blob', 'adls', 'onelake'].includes(source?.connector_type.trim().toLowerCase() ?? '');
+  const connectionTestUnavailable = needsRegisteredTester && !catalogEntry?.supportsConnectionTesting;
   // Null for every other connector, whose tab and discovery table read as before.
   const postgresKind = source ? postgresSourceKind(source) : null;
   // PostgreSQL zero_copy has no sync to run: Auto sync is shown and sent as off, while the user's choice is kept for sync.
@@ -421,7 +421,7 @@ export function SourceDetailPage() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button type="button" onClick={() => void testConnection()} disabled={busy || gcsTestUnavailable} className="of-button">Test connection</button>
+          <button type="button" onClick={() => void testConnection()} disabled={busy || connectionTestUnavailable} className="of-button">Test connection</button>
           <button type="button" onClick={() => void deleteSource()} disabled={busy} className="of-button" style={{ color: '#b91c1c', borderColor: '#fecaca' }}>
             Delete
           </button>
@@ -678,8 +678,8 @@ export function SourceDetailPage() {
         </section>
       )}
 
-      {gcsTestUnavailable && catalogEntry?.supportsConnectionTesting === false && (
-        <p className="of-text-muted">Connection testing is unavailable for this GCS source in this deployment.</p>
+      {connectionTestUnavailable && catalogEntry?.supportsConnectionTesting === false && (
+        <p className="of-text-muted">Connection testing is unavailable for this source in this deployment.</p>
       )}
 
       {tab === 'capabilities' && (
