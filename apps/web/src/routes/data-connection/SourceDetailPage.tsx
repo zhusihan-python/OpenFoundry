@@ -816,10 +816,22 @@ export function SourceDetailPage() {
                 />
                 Auto sync
               </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <input type="checkbox" checked={updateDetection} onChange={(event) => setUpdateDetection(event.target.checked)} />
-                Update detection
-              </label>
+              <div>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <input
+                    type="checkbox"
+                    checked={updateDetection}
+                    onChange={(event) => setUpdateDetection(event.target.checked)}
+                    aria-describedby={postgresZeroCopy ? 'source-bulk-register-update-detection-hint' : undefined}
+                  />
+                  Update detection
+                </label>
+                {postgresZeroCopy && (
+                  <p id="source-bulk-register-update-detection-hint" className="of-text-muted" style={{ fontSize: 12 }}>
+                    This setting is saved with the registration. Enabling it alone does not monitor changes to PostgreSQL source rows.
+                  </p>
+                )}
+              </div>
             </div>
 
             {postgresZeroCopy && (
