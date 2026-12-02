@@ -19,9 +19,9 @@ import (
 
 func mysqlIdentifier(name string) string { return "`" + strings.ReplaceAll(name, "`", "``") + "`" }
 
-// mysqlDial resolves once and dials the validated numeric address. TLS still
+// permittedDial resolves once and dials the validated numeric address. TLS still
 // verifies the operator-provided hostname, including when it resolves privately.
-func mysqlDial(private bool) func(context.Context, string, string) (net.Conn, error) {
+func permittedDial(private bool) func(context.Context, string, string) (net.Conn, error) {
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
 		host, port, err := net.SplitHostPort(addr)
 		if err != nil {
@@ -41,7 +41,7 @@ func mysqlDial(private bool) func(context.Context, string, string) (net.Conn, er
 				return conn, nil
 			}
 		}
-		return nil, errors.New("no reachable permitted MySQL address")
+		return nil, errors.New("no reachable permitted address")
 	}
 }
 
@@ -65,7 +65,7 @@ func FetchMySQLSnapshot(ctx context.Context, opts TableSnapshotOptions) (*Snapsh
 	cfg.User = opts.User
 	cfg.Passwd = opts.Password
 	cfg.TLS = &tls.Config{ServerName: opts.Endpoint.Hostname(), MinVersion: tls.VersionTLS12}
-	cfg.DialFunc = mysqlDial(opts.AllowPrivateNetworks)
+	cfg.DialFunc = permittedDial(opts.AllowPrivateNetworks)
 	cfg.Collation = "utf8mb4_bin"
 	cfg.Params = map[string]string{"time_zone": "'+00:00'"}
 	connector, err := mysql.NewConnector(cfg)

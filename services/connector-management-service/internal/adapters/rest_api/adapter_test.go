@@ -211,3 +211,52 @@ func TestUpstreamErrorIsReported(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "REST source returned HTTP 503")
 }
+
+func TestDeploymentConnectionTest(t *testing.T) {
+	hits := make(chan string, 8)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits <- r.Method + " " + r.URL.RequestURI()
+		switch r.URL.Path {
+		case "/up":
+			w.WriteHeader(http.StatusNoContent)
+		case "/redirect":
+			http.Redirect(w, r, "/up", http.StatusFound)
+		default:
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+	}))
+	defer srv.Close()
+	for _, tc := range []struct {
+		path, host     string
+		allowPrivate   bool
+		wantError, hit string
+	}{
+		{"/up?id=1", "127.0.0.1", true, "", "GET /up?id=1"},
+		{"/orders", "127.0.0.1", true, "503", "GET /orders"},
+		{"/redirect", "127.0.0.1", true, "302", "GET /redirect"},
+		{"/orders", "elsewhere.invalid", true, "egress", ""},
+		{"/orders", "127.0.0.1", false, "transport", ""},
+	} {
+		cfg, _ := json.Marshal(map[string]any{"base_url": srv.URL + tc.path, "runtime": map[string]bool{"allow_private_networks": true}})
+		a := DeploymentFactory([]string{tc.host}, tc.allowPrivate).New().(*Adapter)
+		result, err := a.TestConnection(context.Background(), cfg)
+		if tc.wantError != "" {
+			require.ErrorContains(t, err, tc.wantError)
+		} else {
+			require.NoError(t, err)
+			require.True(t, result.Success)
+			require.Contains(t, string(result.Details), `"status_code":204`)
+		}
+		if tc.hit != "" {
+			require.Len(t, hits, 1)
+			require.Equal(t, tc.hit, <-hits)
+		}
+		require.Empty(t, hits)
+	}
+	cfg, _ := json.Marshal(map[string]any{"base_url": srv.URL + "/up", "auth": map[string]string{"type": "bearer", "secret_ref": "source-token"}})
+	a := DeploymentFactory([]string{"127.0.0.1"}, true).New().(*Adapter)
+	_, err := a.TestConnection(context.Background(), cfg)
+	require.ErrorContains(t, err, "credential resolution")
+	require.Empty(t, hits)
+
+}
