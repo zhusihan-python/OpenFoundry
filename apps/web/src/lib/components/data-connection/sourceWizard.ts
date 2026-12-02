@@ -28,7 +28,7 @@ export interface ConnectorWizardTemplate {
    * a table name they are written as `sync.<key> = { schema, name }` and the
    * config holds nothing else; without one they are left out.
    */
-  table?: { key: string; schemaField: string; nameField: string };
+  table?: { key: string; schemaField: string; nameField: string; defaultSchema?: string };
   /**
    * `config`, the default, writes the credential fields into the source
    * config. `bound` keeps them out of it: the wizard saves them as the new
@@ -37,47 +37,61 @@ export interface ConnectorWizardTemplate {
   credentials?: 'config' | 'bound';
 }
 
-/**
- * PostgreSQL. A source reads one table over the connection the connector
- * service holds, so the wizard asks for the table and not for a host, port or
- * database, which no read of a PostgreSQL source uses. The login is saved as
- * the source's own credential and never written to its config. Without a
- * table, the source keeps the use of an inline catalog.
- */
-export const POSTGRES_SOURCE_TEMPLATE: ConnectorWizardTemplate = {
-  configFields: [
-    {
-      key: 'schema',
-      label: 'Schema',
-      placeholder: 'public',
-      description: 'Schema of the table. Not used without one.',
-    },
-    {
-      key: 'table',
-      label: 'Table',
-      placeholder: 'orders',
-      description: 'The one table this source reads. Leave it empty to register only an inline catalog.',
-    },
-    {
-      key: 'tables',
-      label: 'Inline catalog tables',
-      kind: 'json',
-      placeholder: '[{"selector":"public.orders","display_name":"Orders"}]',
-      description: 'Optional JSON array used by discovery when a remote catalog endpoint is not configured.',
-    },
-  ],
-  credentialFields: [
-    { key: 'user', label: 'User', kind: 'username' },
-    { key: 'password', label: 'Password', kind: 'password' },
-  ],
-  table: { key: 'postgres_table', schemaField: 'schema', nameField: 'table' },
-  credentials: 'bound',
-  notes: [
-    'The table is read over the connection the connector service holds. Host, port and database are its settings, not the source\'s.',
-    'The user and password are saved as the new source\'s password credential once the source exists; every read of the table uses that credential.',
-    'Without a table, discovery lists the inline catalog.',
-  ],
-};
+/** Both database sources use the service endpoint and a separately bound login. */
+function tableSourceTemplate(
+  tableKey: string,
+  schemaField: ConfigPanelField,
+  catalogExample: string,
+  defaultSchema?: string,
+): ConnectorWizardTemplate {
+  return {
+    configFields: [
+      schemaField,
+      {
+        key: 'table',
+        label: 'Table',
+        placeholder: 'orders',
+        description: 'The one table this source reads. Leave it empty to register only an inline catalog.',
+      },
+      {
+        key: 'tables',
+        label: 'Inline catalog tables',
+        kind: 'json',
+        placeholder: catalogExample,
+        description: 'Optional JSON array used by discovery when a remote catalog endpoint is not configured.',
+      },
+    ],
+    credentialFields: [
+      { key: 'user', label: 'User', kind: 'username' },
+      { key: 'password', label: 'Password', kind: 'password' },
+    ],
+    table: { key: tableKey, schemaField: schemaField.key, nameField: 'table', defaultSchema },
+    credentials: 'bound',
+    notes: [
+      'The connector service supplies the connection endpoint for the table.',
+      'The user and password are saved as the new source\'s password credential once the source exists; every read of the table uses that credential.',
+      'Without a table, discovery lists the inline catalog.',
+    ],
+  };
+}
+
+export const POSTGRES_SOURCE_TEMPLATE = tableSourceTemplate(
+  'postgres_table',
+  { key: 'schema', label: 'Schema', placeholder: 'public', description: 'Schema of the table. Not used without one.' },
+  '[{"selector":"public.orders","display_name":"Orders"}]',
+  'public',
+);
+
+export const MYSQL_SOURCE_TEMPLATE = tableSourceTemplate(
+  'mysql_table',
+  {
+    key: 'schema',
+    label: 'Database (schema)',
+    placeholder: 'sales',
+    description: 'Enter the database configured for the MySQL connection when you specify a table.',
+  },
+  '[{"selector":"sales.orders","display_name":"Orders"}]',
+);
 
 export function initialConfigValues(template: ConnectorWizardTemplate) {
   const values: Record<string, string> = {};
@@ -126,7 +140,8 @@ function writeTable(
       `The config of a source with a table holds only the table. Clear the other settings (${others.join(', ')}), or clear the table to use them.`,
     );
   }
-  const schema = (configValues[table.schemaField] ?? '').trim() || 'public';
+  const schema = (configValues[table.schemaField] ?? '').trim() || table.defaultSchema;
+  if (!schema) throw new Error('Enter the database (schema) for this table.');
   const sync = isRecord(config.sync) ? config.sync : {};
   config.sync = { ...sync, [table.key]: { schema, name } };
 }
