@@ -334,7 +334,7 @@
         "foundry",
         "agent"
       ],
-      "available": true
+      "available": false
     },
     {
       "type": "iot",
@@ -350,7 +350,7 @@
         "foundry",
         "agent"
       ],
-      "available": true
+      "available": false
     },
     {
       "type": "salesforce",

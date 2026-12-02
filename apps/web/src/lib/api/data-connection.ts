@@ -665,7 +665,7 @@ export const FALLBACK_CONNECTOR_CATALOG: ConnectorCatalogEntry[] = [
     description: 'Stream records from a Kinesis Data Stream via DescribeStream + GetRecords.',
     capabilities: ['streaming_sync'],
     workers: ['foundry'],
-    available: true,
+    available: false,
     family: 'Streaming',
   },
   {
@@ -674,7 +674,7 @@ export const FALLBACK_CONNECTOR_CATALOG: ConnectorCatalogEntry[] = [
     description: 'Subscribe to MQTT topics on a broker via rumqttc to ingest IoT telemetry.',
     capabilities: ['streaming_sync'],
     workers: ['foundry'],
-    available: true,
+    available: false,
     family: 'Streaming',
   },
   {

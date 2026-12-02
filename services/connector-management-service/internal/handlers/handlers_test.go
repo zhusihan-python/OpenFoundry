@@ -1922,7 +1922,7 @@ func TestHTTPMediaSetRuntimeDispatchesAcceptedFiles(t *testing.T) {
 
 func TestConnectorAvailabilityUsesTesterForExactType(t *testing.T) {
 	t.Parallel()
-	for _, active := range []string{"gcs", "azure_blob", "adls", "onelake", "snowflake", "bigquery", "databricks"} {
+	for _, active := range []string{"gcs", "azure_blob", "adls", "onelake", "snowflake", "bigquery", "databricks", "kinesis", "iot"} {
 		t.Run(active, func(t *testing.T) {
 			registry := adapters.NewRegistry()
 			registry.MustRegister(active, adapters.SingletonFactory(testConnectionAdapter{}))
@@ -1935,7 +1935,7 @@ func TestConnectorAvailabilityUsesTesterForExactType(t *testing.T) {
 			h.GetConnectorCatalog(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 			var catalog models.GalleryCatalog
 			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &catalog))
-			for _, typ := range []string{"gcs", "google_cloud_storage", "azure_blob", "adls", "onelake", "snowflake", "bigquery", "databricks"} {
+			for _, typ := range []string{"gcs", "google_cloud_storage", "azure_blob", "adls", "onelake", "snowflake", "bigquery", "databricks", "kinesis", "iot"} {
 				want := typ == active
 				found := false
 				for _, entry := range catalog.Connectors {

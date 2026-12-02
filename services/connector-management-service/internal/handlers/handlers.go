@@ -292,7 +292,7 @@ func (h *Handlers) GetConnectorCatalog(w http.ResponseWriter, r *http.Request) {
 	for i := range catalog.Connectors {
 		entry := &catalog.Connectors[i]
 		switch entry.Type {
-		case "gcs", "google_cloud_storage", "azure_blob", "adls", "onelake", "snowflake", "bigquery", "databricks":
+		case "gcs", "google_cloud_storage", "azure_blob", "adls", "onelake", "snowflake", "bigquery", "databricks", "kinesis", "iot":
 			entry.Available = h.hasConnectionTester(entry.Type)
 		}
 	}
@@ -394,7 +394,7 @@ func (h *Handlers) connectionEffectiveCapabilities(connection models.Connection,
 		FoundryCompute:              models.FoundryCompute{PythonSingleNode: true, PythonSpark: true, PipelineBuilderSingleNode: true, PipelineBuilderSpark: true},
 	}
 	switch connectorTypeKey(connection.ConnectorType) {
-	case "gcs", "google_cloud_storage", "azure_blob", "adls", "onelake", "snowflake", "bigquery", "databricks":
+	case "gcs", "google_cloud_storage", "azure_blob", "adls", "onelake", "snowflake", "bigquery", "databricks", "kinesis", "iot":
 		effective.SupportsConnectionTesting = h.hasConnectionTester(connection.ConnectorType)
 	case "rest_api":
 		source, err := models.ParseRESTAPISourceConfig(connection.Config)
