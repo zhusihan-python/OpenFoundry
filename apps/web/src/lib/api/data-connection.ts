@@ -638,7 +638,7 @@ export const FALLBACK_CONNECTOR_CATALOG: ConnectorCatalogEntry[] = [
     description: 'Run statements via /api/v2/statements with keypair JWT or OAuth.',
     capabilities: ['virtual_table', 'batch_sync', 'table_export'],
     workers: ['foundry'],
-    available: true,
+    available: false,
     family: 'SaaS',
   },
   {
@@ -647,7 +647,7 @@ export const FALLBACK_CONNECTOR_CATALOG: ConnectorCatalogEntry[] = [
     description: 'Execute jobs.query against a project using a service account or bearer token.',
     capabilities: ['virtual_table', 'batch_sync', 'table_export'],
     workers: ['foundry'],
-    available: true,
+    available: false,
     family: 'SaaS',
   },
   {
