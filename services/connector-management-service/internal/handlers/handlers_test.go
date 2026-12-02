@@ -21,6 +21,7 @@ import (
 
 	authmw "github.com/openfoundry/openfoundry-go/libs/auth-middleware"
 	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/adapters"
+	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/adapters/rest_api"
 	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/handlers"
 	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/models"
 	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/repo"
@@ -406,6 +407,46 @@ func TestTestConnectionUsesAdapterResultAndUpdatesStatus(t *testing.T) {
 	assert.Equal(t, "validated kafka catalog with 1 topic(s)", body["message"])
 	assert.Equal(t, float64(7), body["latency_ms"])
 	assert.Equal(t, map[string]any{"mode": "catalog_backed", "topic_count": float64(1)}, body["details"])
+}
+
+func TestRESTConnectionResolvesSourceBearerReference(t *testing.T) {
+	t.Parallel()
+	const secret = "source-test-token"
+	requests := make(chan bool, 2)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests <- r.Method == http.MethodGet && r.URL.Path == "/orders" && r.Header.Get("Authorization") == "Bearer "+secret
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer upstream.Close()
+	owner := uuid.New()
+	store := newFakeStore(owner)
+	c := &store.connections[0]
+	c.ConnectorType = "rest_api"
+	raw := json.RawMessage(`{"base_url":"` + upstream.URL + `/orders","auth":{"type":"bearer","secret_ref":"oauth_token"},"runtime":{"allow_private_networks":true}}`)
+	c.Config = raw
+	h := newSyncHandlers(store, nil)
+	h.AdapterRegistry = adapters.NewRegistry()
+	h.AdapterRegistry.MustRegister("rest_api", rest_api.DeploymentFactory([]string{"127.0.0.1"}, true))
+	probe := func() adapters.ConnectionTestResult {
+		req := withRouteParam(authedReq(http.MethodPost, "/test-connection", "", owner), "id", c.ID.String())
+		rec := httptest.NewRecorder()
+		h.TestConnection(rec, req)
+		require.Equal(t, http.StatusOK, rec.Code)
+		require.NotContains(t, rec.Body.String(), secret)
+		var result adapters.ConnectionTestResult
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &result))
+		return result
+	}
+	storeSourceCredential(t, store, uuid.New(), "oauth_token", secret)
+	before := probe()
+	require.False(t, before.Success)
+	require.Contains(t, before.Message, `credential "oauth_token" referenced by source auth bearer is not configured for this source`)
+	require.Empty(t, requests)
+	storeSourceCredential(t, store, c.ID, "oauth_token", secret)
+	require.True(t, probe().Success)
+	require.Len(t, requests, 1)
+	require.True(t, <-requests)
+	require.JSONEq(t, string(raw), string(store.connections[0].Config))
 }
 
 func TestTestConnectionAdapterErrorMarksConnectionError(t *testing.T) {
