@@ -37,6 +37,11 @@ import type { VirtualTableProvider } from '@/lib/api/virtual-tables';
 
 type Tab = 'overview' | 'registrations' | 'networking' | 'credentials' | 'capabilities' | 'runs' | 'media-syncs' | 'virtual-tables';
 
+const REGISTERED_TESTER_TYPES = new Set([
+  'gcs', 'google_cloud_storage', 'azure_blob', 'adls', 'onelake',
+  'snowflake', 'bigquery', 'databricks',
+]);
+
 const MEDIA_SYNC_CONNECTORS = new Set(['s3', 'onelake', 'abfs']);
 
 const CONNECTOR_PROVIDER: Record<string, VirtualTableProvider> = {
@@ -110,7 +115,7 @@ export function SourceDetailPage() {
   const [mediaSyncs, setMediaSyncs] = useState<MediaSetSyncDef[]>([]);
 
   const catalogEntry = useSourceCatalogEntry(source);
-  const needsRegisteredTester = ['gcs', 'google_cloud_storage', 'azure_blob', 'adls', 'onelake'].includes(source?.connector_type.trim().toLowerCase() ?? '');
+  const needsRegisteredTester = REGISTERED_TESTER_TYPES.has(source?.connector_type.trim().toLowerCase() ?? '');
   const connectionTestUnavailable = needsRegisteredTester && !catalogEntry?.supportsConnectionTesting;
   // Null for every other connector, whose tab and discovery table read as before.
   const postgresKind = source ? postgresSourceKind(source) : null;
