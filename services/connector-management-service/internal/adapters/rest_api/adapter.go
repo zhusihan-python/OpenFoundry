@@ -187,7 +187,7 @@ func (a *Adapter) TestConnection(ctx context.Context, raw json.RawMessage) (adap
 	if err != nil {
 		return adapters.ConnectionTestResult{}, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	const maxProbeBytes = 1 << 20
 	n, err := io.Copy(io.Discard, io.LimitReader(resp.Body, maxProbeBytes))
 	if err != nil {
@@ -333,7 +333,7 @@ func (a *Adapter) fetch(ctx context.Context, cfg *restConfig, u *url.URL, errorP
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	return io.ReadAll(resp.Body)
 }
 
@@ -397,7 +397,7 @@ func (a *Adapter) get(ctx context.Context, cfg *restConfig, u *url.URL, errorPre
 		return nil, errors.New("REST source transport failed")
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		return nil, fmt.Errorf("%s %d", errorPrefix, resp.StatusCode)
 	}
 	return resp, nil
