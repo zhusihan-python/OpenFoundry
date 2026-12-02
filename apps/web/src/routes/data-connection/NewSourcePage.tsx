@@ -458,6 +458,9 @@ export function NewSourcePage() {
     try {
       // Both are settled before anything is sent: a form that cannot be sent leaves no source behind.
       const config = buildSourceConfig(selectedTemplate, configValues, credentialValues, advancedJson);
+      if (selected.type === 'kafka' && !('topics' in config) && typeof config.topic === 'string') {
+        config.topics = [config.topic];
+      }
       const typedLogin = bindsCredential ? tableLogin(credentialValues) : null;
       const state = await createSourceWithCredential(
         dataConnection,
