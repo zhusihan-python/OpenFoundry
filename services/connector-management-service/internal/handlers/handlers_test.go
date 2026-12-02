@@ -1920,40 +1920,44 @@ func TestHTTPMediaSetRuntimeDispatchesAcceptedFiles(t *testing.T) {
 	require.Equal(t, []string{"/media-sets/ri.foundry.main.media_set.x/items/upload-url"}, seen)
 }
 
-func TestGCSAvailabilityUsesTesterForExactType(t *testing.T) {
+func TestStorageAvailabilityUsesTesterForExactType(t *testing.T) {
 	t.Parallel()
-	registry := adapters.NewRegistry()
-	registry.MustRegister("gcs", adapters.SingletonFactory(testConnectionAdapter{}))
-	// Expose only the base adapter interface for the other type.
-	registry.MustRegister("google_cloud_storage", adapters.SingletonFactory(struct{ adapters.ConnectorAdapter }{testConnectionAdapter{}}))
-	owner := uuid.New()
-	store := newFakeStore(owner)
-	h := &handlers.Handlers{Repo: store, AdapterRegistry: registry}
-	rec := httptest.NewRecorder()
-	h.GetConnectorCatalog(rec, httptest.NewRequest(http.MethodGet, "/", nil))
-	var catalog models.GalleryCatalog
-	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &catalog))
-	for _, typ := range []string{"gcs", "google_cloud_storage"} {
-		want := typ == "gcs"
-		found := false
-		for _, entry := range catalog.Connectors {
-			if entry.Type == typ {
-				found = true
-				require.Equal(t, want, entry.Available)
+	for _, active := range []string{"gcs", "azure_blob", "adls", "onelake"} {
+		t.Run(active, func(t *testing.T) {
+			registry := adapters.NewRegistry()
+			registry.MustRegister(active, adapters.SingletonFactory(testConnectionAdapter{}))
+			// Expose only the base adapter interface for the other type.
+			registry.MustRegister("google_cloud_storage", adapters.SingletonFactory(struct{ adapters.ConnectorAdapter }{testConnectionAdapter{}}))
+			owner := uuid.New()
+			store := newFakeStore(owner)
+			h := &handlers.Handlers{Repo: store, AdapterRegistry: registry}
+			rec := httptest.NewRecorder()
+			h.GetConnectorCatalog(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+			var catalog models.GalleryCatalog
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &catalog))
+			for _, typ := range []string{"gcs", "google_cloud_storage", "azure_blob", "adls", "onelake"} {
+				want := typ == active
+				found := false
+				for _, entry := range catalog.Connectors {
+					if entry.Type == typ {
+						found = true
+						require.Equal(t, want, entry.Available)
+					}
+				}
+				require.True(t, found)
+				store.connections[0].ConnectorType = typ
+				req := httptest.NewRequest(http.MethodGet, "/", nil)
+				rctx := chi.NewRouteContext()
+				rctx.URLParams.Add("id", store.connections[0].ID.String())
+				ctx := authmw.ContextWithClaims(req.Context(), &authmw.Claims{Sub: owner})
+				rec := httptest.NewRecorder()
+				h.GetConnectionCapabilities(rec, req.WithContext(context.WithValue(ctx, chi.RouteCtxKey, rctx)))
+				require.Equal(t, http.StatusOK, rec.Code)
+				var result models.ConnectionCapabilityResponse
+				require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &result))
+				require.Equal(t, want, result.Capabilities.SupportsConnectionTesting)
 			}
-		}
-		require.True(t, found)
-		store.connections[0].ConnectorType = typ
-		req := httptest.NewRequest(http.MethodGet, "/", nil)
-		rctx := chi.NewRouteContext()
-		rctx.URLParams.Add("id", store.connections[0].ID.String())
-		ctx := authmw.ContextWithClaims(req.Context(), &authmw.Claims{Sub: owner})
-		rec := httptest.NewRecorder()
-		h.GetConnectionCapabilities(rec, req.WithContext(context.WithValue(ctx, chi.RouteCtxKey, rctx)))
-		require.Equal(t, http.StatusOK, rec.Code)
-		var result models.ConnectionCapabilityResponse
-		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &result))
-		require.Equal(t, want, result.Capabilities.SupportsConnectionTesting)
+		})
 	}
 }
 

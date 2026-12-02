@@ -602,7 +602,7 @@ export const FALLBACK_CONNECTOR_CATALOG: ConnectorCatalogEntry[] = [
     description: 'ABFS-compatible source for Microsoft Fabric lakehouses.',
     capabilities: ['batch_sync', 'virtual_table', 'exploration', 'file_export'],
     workers: ['foundry'],
-    available: true,
+    available: false,
     family: 'Storage',
   },
   {

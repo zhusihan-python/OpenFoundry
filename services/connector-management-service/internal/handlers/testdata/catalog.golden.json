@@ -159,7 +159,7 @@
         "foundry",
         "agent"
       ],
-      "available": true
+      "available": false
     },
     {
       "type": "adls",
@@ -172,7 +172,7 @@
         "foundry",
         "agent"
       ],
-      "available": true
+      "available": false
     },
     {
       "type": "onelake",
@@ -185,7 +185,7 @@
         "foundry",
         "agent"
       ],
-      "available": true
+      "available": false
     },
     {
       "type": "gcs",
