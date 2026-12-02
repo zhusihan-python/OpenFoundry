@@ -57,6 +57,7 @@ func TestPostgresSourceWriteRefusesConfigPassword(t *testing.T) {
 	// of the wizard adds to an inline catalog or to a table, and each spelling
 	// of the key.
 	for _, body := range []string{
+		`{"name":"mysql","connector_type":"mysql","config":{"database":"sales","Password":"typed-secret"}}`,
 		`{"name":"typed","connector_type":"postgresql","config":{"host":"orders-db","password":"typed-secret"}}`,
 		`{"name":"other spelling","connector_type":"postgres","config":{"host":"orders-db","password":"typed-secret"}}`,
 		`{"name":"mixed case","connector_type":"postgresql","config":{"host":"orders-db","Password":"typed-secret"}}`,
@@ -112,7 +113,7 @@ func TestPostgresSourceWriteRefusesConfigPassword(t *testing.T) {
 	}
 
 	// Another connector keeps its config, password included.
-	for _, connectorType := range []string{"kafka", "mysql"} {
+	for _, connectorType := range []string{"kafka", "mssql"} {
 		const config = `{"host":"orders-db","password":"kept-secret"}`
 		rec := callSourceHandler(h.CreateConnection, owner, http.MethodPost, "/connections", `{"name":"other","connector_type":"`+connectorType+`","config":`+config+`}`, nil)
 		require.Equal(t, http.StatusCreated, rec.Code, connectorType)

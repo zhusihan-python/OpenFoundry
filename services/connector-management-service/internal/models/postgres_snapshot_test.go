@@ -27,7 +27,7 @@ func TestPostgresSnapshotSourceOptIn(t *testing.T) {
 func TestSourceConfigViewLeavesOutPostgresPassword(t *testing.T) {
 	const stored = `{"database":"orders","host":"orders-db","password":"inline-secret","port":5432,"user":"orders_reader"}`
 	const view = `{"database":"orders","host":"orders-db","port":5432,"user":"orders_reader"}`
-	for _, connectorType := range []string{"postgresql", "postgres", "PostgreSQL", " postgresql ", "POSTGRES"} {
+	for _, connectorType := range []string{"postgresql", "postgres", "PostgreSQL", " postgresql ", "POSTGRES", " MySQL "} {
 		require.JSONEq(t, view, string(SourceConfigView(connectorType, json.RawMessage(stored))), connectorType)
 	}
 
@@ -50,7 +50,7 @@ func TestSourceConfigViewLeavesOutPostgresPassword(t *testing.T) {
 
 	// Another connector keeps its config, password or not: a type the service does not read as
 	// PostgreSQL (postgre_sql is what connectorTypeKey makes of "postgre-sql") is another connector.
-	for _, connectorType := range []string{"kafka", "mysql", "mssql", "snowflake", "postgresqlx", "postgre_sql", "pg", ""} {
+	for _, connectorType := range []string{"kafka", "mssql", "snowflake", "postgresqlx", "postgre_sql", "pg", ""} {
 		for _, raw := range []string{stored, `{"Password":"kept"}`} {
 			require.Equal(t, raw, string(SourceConfigView(connectorType, json.RawMessage(raw))), connectorType)
 		}

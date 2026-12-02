@@ -12,10 +12,10 @@ import {
   emptySourceConfig,
   initialConfigValues,
   loginProblem,
+  MYSQL_SOURCE_TEMPLATE,
   POSTGRES_SOURCE_TEMPLATE,
   requiredConfigMissing,
   tableLogin,
-  type ConfigPanelField,
   type ConnectorWizardTemplate,
   type SourceCredentialState,
 } from '@/lib/components/data-connection/sourceWizard';
@@ -75,20 +75,6 @@ const FAMILY_BY_TYPE: Record<string, ConnectorFamily> = {
   postgres: 'RDBMS',
   postgresql: 'RDBMS',
 };
-
-const SQL_FIELDS: ConfigPanelField[] = [
-  { key: 'host', label: 'Host', required: true, placeholder: 'warehouse.internal' },
-  { key: 'port', label: 'Port', kind: 'number', placeholder: '5432' },
-  { key: 'database', label: 'Database', placeholder: 'analytics' },
-  { key: 'schema', label: 'Schema', placeholder: 'public' },
-  {
-    key: 'tables',
-    label: 'Inline catalog tables',
-    kind: 'json',
-    placeholder: '[{"selector":"public.orders","display_name":"Orders"}]',
-    description: 'Optional JSON array used by discovery when a remote catalog endpoint is not configured.',
-  },
-];
 
 const SQL_CREDENTIALS: ConnectorWizardTemplate['credentialFields'] = [
   { key: 'user', label: 'User', kind: 'username', requiredForTest: true },
@@ -219,11 +205,7 @@ const TEMPLATES: Record<string, ConnectorWizardTemplate> = {
   },
   postgresql: POSTGRES_SOURCE_TEMPLATE,
   postgres: POSTGRES_SOURCE_TEMPLATE,
-  mysql: {
-    configFields: SQL_FIELDS,
-    credentialFields: SQL_CREDENTIALS,
-    notes: ['MySQL uses the shared SQL connector contract with host-based discovery.'],
-  },
+  mysql: MYSQL_SOURCE_TEMPLATE,
   mssql: {
     configFields: [
       { key: 'host', label: 'Host', required: true, placeholder: 'sqlserver.internal' },

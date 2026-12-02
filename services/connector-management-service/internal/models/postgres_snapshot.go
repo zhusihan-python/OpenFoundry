@@ -50,7 +50,7 @@ func ParsePostgresSnapshotSource(raw json.RawMessage) (*SnapshotTable, error) {
 }
 
 // SourceConfigView is the config of a source as an HTTP answer carries it.
-// A PostgreSQL source may hold a plaintext password at the root of its
+// A PostgreSQL or MySQL source may hold a plaintext password at the root of its
 // config: wizards and API clients wrote one there before the login was bound
 // as the source's credential, which is the only login a table read uses. The
 // view leaves that key out, whatever its case, and changes nothing else. The
@@ -58,7 +58,7 @@ func ParsePostgresSnapshotSource(raw json.RawMessage) (*SnapshotTable, error) {
 // did.
 func SourceConfigView(connectorType string, config json.RawMessage) json.RawMessage {
 	key := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(connectorType), "-", "_"))
-	if key != "postgresql" && key != "postgres" {
+	if key != "postgresql" && key != "postgres" && key != "mysql" {
 		return config
 	}
 	if len(config) == 0 {
@@ -94,16 +94,24 @@ var ErrPostgresConfigPassword = errors.New("PostgreSQL config must not carry a p
 // answer, so that view only ever hides what a source created earlier holds.
 // Only the root is read: a config that is not a JSON object has no root key.
 func CheckPostgresConfigPassword(config json.RawMessage) error {
+	if HasConfigPassword(config) {
+		return ErrPostgresConfigPassword
+	}
+	return nil
+}
+
+// HasConfigPassword checks the root login field also hidden by SourceConfigView.
+func HasConfigPassword(config json.RawMessage) bool {
 	var root map[string]json.RawMessage
 	if json.Unmarshal(config, &root) != nil {
-		return nil
+		return false
 	}
 	for name := range root {
 		if strings.EqualFold(name, "password") {
-			return ErrPostgresConfigPassword
+			return true
 		}
 	}
-	return nil
+	return false
 }
 
 // ParseMySQLSnapshotSource opts in only configurations that set sync.mysql_table.

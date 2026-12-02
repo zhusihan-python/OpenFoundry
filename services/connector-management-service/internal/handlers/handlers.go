@@ -1223,6 +1223,9 @@ func normalizeConnectionConfig(connectorType string, raw json.RawMessage) (json.
 		_, err := models.ParseS3SnapshotSource(raw)
 		return raw, err
 	case "mysql":
+		if models.HasConfigPassword(raw) {
+			return nil, errors.New("MySQL config must not carry a password; bind credentials separately")
+		}
 		_, err := models.ParseMySQLSnapshotSource(raw)
 		return raw, err
 	case "postgresql", "postgres":

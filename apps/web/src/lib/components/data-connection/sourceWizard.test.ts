@@ -4,6 +4,7 @@ import { ApiError } from '@/lib/api/client';
 import type { CreateSourceRequest, Credential, SetCredentialRequest, Source } from '@/lib/api/data-connection';
 
 import {
+  MYSQL_SOURCE_TEMPLATE,
   POSTGRES_SOURCE_TEMPLATE,
   bindSourceCredential,
   buildSourceConfig,
@@ -63,7 +64,7 @@ const LOGGED_IN = { user: 'orders_reader', password: PASSWORD };
 describe('the PostgreSQL template', () => {
   it('asks for the table and not for a host, port or database, which no read of a PostgreSQL source uses', () => {
     expect(POSTGRES_SOURCE_TEMPLATE.configFields.map((field) => field.key)).toEqual(['schema', 'table', 'tables']);
-    expect(POSTGRES_SOURCE_TEMPLATE.table).toEqual({ key: 'postgres_table', schemaField: 'schema', nameField: 'table' });
+    expect(POSTGRES_SOURCE_TEMPLATE.table).toEqual({ key: 'postgres_table', schemaField: 'schema', nameField: 'table', defaultSchema: 'public' });
     expect(POSTGRES_SOURCE_TEMPLATE.credentials).toBe('bound');
   });
 
@@ -305,5 +306,14 @@ describe('a login that is not saved on the source that was created', () => {
       status: 'failed',
       message: 'The service did not accept the credential.',
     });
+  });
+});
+
+describe('MySQL snapshot source', () => {
+  it('submits only the qualified MySQL table and binds the login separately', () => {
+    expect(buildSourceConfig(MYSQL_SOURCE_TEMPLATE, { schema: 'sales', table: 'orders' }, LOGGED_IN, '{}')).toEqual({
+      sync: { mysql_table: { schema: 'sales', name: 'orders' } },
+    });
+    expect(() => buildSourceConfig(MYSQL_SOURCE_TEMPLATE, { table: 'orders' }, {}, '{}')).toThrow(/database/);
   });
 });
