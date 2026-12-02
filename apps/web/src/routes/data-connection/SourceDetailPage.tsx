@@ -39,7 +39,7 @@ type Tab = 'overview' | 'registrations' | 'networking' | 'credentials' | 'capabi
 
 const REGISTERED_TESTER_TYPES = new Set([
   'gcs', 'google_cloud_storage', 'azure_blob', 'adls', 'onelake',
-  'snowflake', 'bigquery', 'databricks',
+  'snowflake', 'bigquery', 'databricks', 'kinesis', 'iot',
 ]);
 
 const MEDIA_SYNC_CONNECTORS = new Set(['s3', 'onelake', 'abfs']);
