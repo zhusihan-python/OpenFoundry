@@ -279,7 +279,7 @@ const TEMPLATES: Record<string, ConnectorWizardTemplate> = {
   },
   rest_api: {
     configFields: [
-      { key: 'url', label: 'URL', required: true, placeholder: 'https://api.example.com/orders' },
+      { key: 'base_url', label: 'URL', required: true, placeholder: 'https://api.example.com/orders' },
       { key: 'method', label: 'Method', defaultValue: 'GET', placeholder: 'GET' },
       {
         key: 'headers',
