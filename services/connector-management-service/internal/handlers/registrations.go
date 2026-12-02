@@ -872,7 +872,10 @@ func (h *Handlers) TestConnection(w http.ResponseWriter, r *http.Request) {
 	var table *models.SnapshotTable
 	var source *models.S3SnapshotSource
 	var parseErr error
+	testConfig := c.Config
 	switch connectorTypeKey(c.ConnectorType) {
+	case "rest_api":
+		testConfig, parseErr = h.restConnectionTestConfig(r.Context(), tenant, c)
 	case "s3":
 		source, parseErr = models.ParseS3SnapshotSource(c.Config)
 	case "postgresql", "postgres", "mysql":
@@ -905,7 +908,7 @@ func (h *Handlers) TestConnection(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			result.Message = err.Error()
 		} else if tester, ok := adapter.(connectionTestAdapter); ok {
-			if tested, err := tester.TestConnection(r.Context(), c.Config); err != nil {
+			if tested, err := tester.TestConnection(r.Context(), testConfig); err != nil {
 				result.Message = err.Error()
 			} else {
 				result = tested
@@ -925,6 +928,27 @@ func (h *Handlers) TestConnection(w http.ResponseWriter, r *http.Request) {
 		latency = result.LatencyMS
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": result.Success, "message": result.Message, "latency_ms": latency, "details": result.Details})
+}
+
+// restConnectionTestConfig resolves a Bearer reference for this request only.
+func (h *Handlers) restConnectionTestConfig(ctx context.Context, tenant repo.Tenant, c *models.Connection) (json.RawMessage, error) {
+	source, err := models.ParseRESTAPISourceConfig(c.Config)
+	if err != nil {
+		return nil, err
+	}
+	if source.Auth.Type != models.RESTAPIAuthBearer || source.Auth.SecretRef == "" {
+		return c.Config, nil
+	}
+	auth, err := h.resolveSnapshotAuth(ctx, tenant, c.ID, &source.Auth)
+	if err != nil {
+		return nil, err
+	}
+	if auth.Token == "" {
+		return nil, errors.New("referenced bearer credential is empty")
+	}
+	source.Auth.Token = auth.Token
+	source.Auth.SecretRef = ""
+	return json.Marshal(source)
 }
 
 type webhookHistoryAppender interface {
