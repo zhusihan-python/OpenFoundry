@@ -17,11 +17,7 @@
 //   - TestConnection     — validates the modeled REST API source by issuing
 //     a bounded GET to the configured health/resource path.
 //
-// HTTP egress: stdlib http.Client, bearer/API-key/custom-header auth. The
-// Rust `http_runtime` module that supports connector-agent proxying
-// and EgressPolicy validation is not yet ported here; per-instance
-// overrides via [Adapter.SetHTTPClient] keep the test surface
-// symmetric with the salesforce / sap adapters.
+// The deployed factory applies the service and source egress policies.
 package rest_api
 
 import (
@@ -32,11 +28,14 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/adapters"
+	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/domain/egress"
 	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/models"
+	cmruntime "github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/runtime"
 )
 
 const (
@@ -53,6 +52,7 @@ const (
 // across requests.
 type Adapter struct {
 	httpClient *http.Client
+	deployment *cmruntime.RESTSnapshotOptions
 }
 
 // New returns a ready-to-use [Adapter] backed by [http.DefaultClient].
@@ -67,6 +67,12 @@ func Factory() adapters.Factory {
 	return adapters.FactoryFunc(func() adapters.ConnectorAdapter { return New() })
 }
 
+// DeploymentFactory creates adapters bound to the operator's egress policy.
+func DeploymentFactory(hosts []string, allowPrivate bool) adapters.Factory {
+	policy := cmruntime.RESTSnapshotOptions{AllowedEgressHosts: slices.Clone(hosts), AllowPrivateNetworks: allowPrivate}
+	return adapters.FactoryFunc(func() adapters.ConnectorAdapter { return &Adapter{deployment: &policy} })
+}
+
 // SetHTTPClient overrides the embedded [http.Client]. Intended for
 // tests pointing at an httptest server.
 func (a *Adapter) SetHTTPClient(client *http.Client) {
@@ -75,37 +81,13 @@ func (a *Adapter) SetHTTPClient(client *http.Client) {
 	}
 }
 
-type restConfig struct {
-	SourceKind   string                       `json:"source_kind"`
-	Domain       string                       `json:"domain"`
-	BaseURL      string                       `json:"base_url"`
-	HealthPath   string                       `json:"health_path"`
-	ResourcePath string                       `json:"resource_path"`
-	ResourceName string                       `json:"resource_name"`
-	CatalogPath  string                       `json:"catalog_path"`
-	BearerToken  string                       `json:"bearer_token"`
-	Headers      map[string]string            `json:"headers"`
-	QueryParams  map[string]string            `json:"query_params"`
-	Resources    []json.RawMessage            `json:"resources"`
-	Auth         models.RESTAPIAuthConfig     `json:"auth"`
-	Runtime      models.RESTAPIRuntimePolicy  `json:"runtime"`
-	Permissions  models.RESTAPIPermissions    `json:"permissions"`
-	Webhook      *models.RESTAPIWebhookConfig `json:"webhook"`
-}
+type restConfig = models.RESTAPISourceConfig
 
 func parseConfig(raw json.RawMessage) (*restConfig, error) {
-	cfg := &restConfig{}
 	if len(raw) == 0 {
-		return cfg, nil
+		return &restConfig{}, nil
 	}
-	normalized, err := models.NormalizeRESTAPISourceConfig(raw)
-	if err != nil {
-		return nil, err
-	}
-	if err := json.Unmarshal(normalized, cfg); err != nil {
-		return nil, fmt.Errorf("rest_api: invalid config: %w", err)
-	}
-	return cfg, nil
+	return models.ParseRESTAPISourceConfig(raw)
 }
 
 // ValidateConfig mirrors Rust's `validate_config`: a non-empty
@@ -201,17 +183,23 @@ func (a *Adapter) TestConnection(ctx context.Context, raw json.RawMessage) (adap
 	if err != nil {
 		return adapters.ConnectionTestResult{}, err
 	}
-	body, err := a.fetch(ctx, cfg, u, "REST API source test returned HTTP")
+	resp, err := a.get(ctx, cfg, u, "REST API source test returned HTTP")
 	if err != nil {
 		return adapters.ConnectionTestResult{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	const maxProbeBytes = 1 << 20
+	n, err := io.Copy(io.Discard, io.LimitReader(resp.Body, maxProbeBytes))
+	if err != nil {
+		return adapters.ConnectionTestResult{}, errors.New("REST source response read failed")
 	}
 	details, _ := json.Marshal(map[string]any{
 		"base_url":    cfg.BaseURL,
 		"domain":      cfg.Domain,
 		"auth_type":   cfg.Auth.Type,
 		"worker":      cfg.Runtime.Worker,
-		"status_code": http.StatusOK,
-		"bytes":       len(body),
+		"status_code": resp.StatusCode,
+		"bytes":       n,
 	})
 	return adapters.ConnectionTestResult{
 		Success:   true,
@@ -341,6 +329,53 @@ func (a *Adapter) cfg(c *models.Connection) (*restConfig, error) {
 }
 
 func (a *Adapter) fetch(ctx context.Context, cfg *restConfig, u *url.URL, errorPrefix string) ([]byte, error) {
+	resp, err := a.get(ctx, cfg, u, errorPrefix)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	return io.ReadAll(resp.Body)
+}
+
+func (a *Adapter) get(ctx context.Context, cfg *restConfig, u *url.URL, errorPrefix string) (*http.Response, error) {
+	client := a.httpClient
+	if a.deployment != nil {
+		// A probe must never report anonymous success for a credentialed source.
+		auth := cfg.Auth
+		if auth.Type == models.RESTAPIAuthBasic || auth.SecretRef != "" {
+			return nil, errors.New("REST source connection test requires credential resolution")
+		}
+		switch auth.Type {
+		case models.RESTAPIAuthBearer:
+			if auth.Token == "" && cfg.BearerToken == "" {
+				return nil, errors.New("REST source bearer token is missing")
+			}
+		case models.RESTAPIAuthAPIKey, models.RESTAPIAuthCustomHeader:
+			if auth.Value == "" {
+				return nil, errors.New("REST source authentication value is missing")
+			}
+		}
+		if cfg.Runtime.Worker != models.RESTAPIWorkerFoundry || !slices.Contains(cfg.Runtime.AllowedMethods, http.MethodGet) {
+			return nil, errors.New("REST source does not permit a direct GET")
+		}
+		base, err := url.Parse(cfg.BaseURL)
+		if err != nil || !strings.EqualFold(u.Host, base.Host) || u.Scheme != base.Scheme {
+			return nil, errors.New("REST source target must share the configured origin")
+		}
+		permitted := slices.ContainsFunc(cfg.Permissions.AllowedEgressHosts, func(host string) bool {
+			return strings.EqualFold(host, u.Host) || egress.HostMatches(u.Hostname(), host)
+		})
+		if !permitted {
+			return nil, errors.New("REST source permissions do not allow this host")
+		}
+		policy := *a.deployment
+		policy.AllowPrivateNetworks = policy.AllowPrivateNetworks && cfg.Runtime.AllowPrivateNetworks
+		policy.Egress = cfg.Egress
+		client, err = policy.RESTSourceClient(u, time.Duration(cfg.Runtime.TimeoutMS)*time.Millisecond)
+		if err != nil {
+			return nil, err
+		}
+	}
 	reqURL := *u
 	query := reqURL.Query()
 	for k, v := range cfg.QueryParams {
@@ -351,22 +386,21 @@ func (a *Adapter) fetch(ctx context.Context, cfg *restConfig, u *url.URL, errorP
 	reqURL.RawQuery = query.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL.String(), nil)
 	if err != nil {
-		return nil, fmt.Errorf("rest_api: build %s: %w", reqURL.String(), err)
+		return nil, errors.New("invalid REST request")
 	}
 	for k, v := range cfg.Headers {
 		req.Header.Set(k, v)
 	}
 	applyAuth(req, cfg)
-	resp, err := a.httpClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("rest_api: transport error: %w", err)
+		return nil, errors.New("REST source transport failed")
 	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		_ = resp.Body.Close()
 		return nil, fmt.Errorf("%s %d", errorPrefix, resp.StatusCode)
 	}
-	return body, nil
+	return resp, nil
 }
 
 func applyAuth(req *http.Request, cfg *restConfig) {
@@ -418,6 +452,9 @@ func buildURL(cfg *restConfig, selector string, forHealth bool) (*url.URL, error
 			path = strings.TrimSpace(selector)
 		}
 		if path == "" {
+			if base.Path != "" || base.RawQuery != "" {
+				return base, nil
+			}
 			path = "/health"
 		}
 	} else {

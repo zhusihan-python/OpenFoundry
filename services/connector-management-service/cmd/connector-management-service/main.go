@@ -25,6 +25,7 @@ import (
 	"github.com/openfoundry/openfoundry-go/libs/observability"
 	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/adapters"
 	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/adapters/kafka"
+	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/adapters/rest_api"
 	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/config"
 	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/handlers"
 	"github.com/openfoundry/openfoundry-go/services/connector-management-service/internal/repo"
@@ -104,6 +105,7 @@ func run() error {
 	jwt := authmw.NewJWTConfig(cfg.JWTSecret)
 	adapterRegistry := adapters.NewRegistry()
 	adapterRegistry.MustRegister("kafka", kafka.Factory())
+	adapterRegistry.MustRegister(rest_api.ConnectorType, rest_api.DeploymentFactory(cfg.AllowedEgressHosts, cfg.AllowPrivateNetworkEgress))
 
 	// P2.2 coordinator bounds: unset env keeps the defaults; explicit values
 	// were already range-validated by config.FromEnv (out-of-range is a

@@ -194,6 +194,28 @@ func (o *RESTSnapshotOptions) sourceNarrowPolicy() *http_runtime.EgressPolicy {
 	}
 }
 
+// RESTSourceClient applies the deployment and source policies before issuing a
+// direct request. DNS results are checked at dial time and redirects are refused.
+func (o *RESTSnapshotOptions) RESTSourceClient(target *url.URL, timeout time.Duration) (*http.Client, error) {
+	if target.Scheme != "https" && target.Scheme != "http" || target.User != nil {
+		return nil, errors.New("REST source requires an HTTP(S) URL without user info")
+	}
+	policy := o.policy()
+	if err := http_runtime.ValidateURL(target, policy); err != nil {
+		return nil, err
+	}
+	if narrow := o.sourceNarrowPolicy(); narrow != nil {
+		if err := http_runtime.ValidateURL(target, narrow); err != nil {
+			return nil, err
+		}
+	}
+	return &http.Client{
+		Timeout:       timeout,
+		Transport:     &http.Transport{DialContext: permittedDial(policy.AllowPrivateNetworks), DisableKeepAlives: true},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}, nil
+}
+
 // FetchRESTSnapshot pulls all pages of the configured resource and materialises
 // the records as NDJSON.
 func FetchRESTSnapshot(ctx context.Context, client *http.Client, opts RESTSnapshotOptions) (*SnapshotResult, error) {
