@@ -170,6 +170,19 @@
 
 **交接缺口。** Core 已有原件下载入口。本轮未定位从该入口按获授权的公司和租户读取登记及原件、再投递至 OpenFoundry 的生产作业。首批交接需约定调用身份、公司及店铺映射和可云端下载的文件范围。真实报表、各站点列布局和跨仓授权仍待实测。此次仅核对固定版本源码及 OpenFoundry 文件契约单测。
 
+#### Core 原件下载到 OpenFoundry 发布 v1（2026-12-04）
+
+通过。Core `c6684d0bb` 使用 PostgreSQL 18、测试身份和内存原件桶。OpenFoundry `12072542b` 使用本地 Docker 的 S3 Connector、RustFS 和 Dataset 服务。验收驱动将 Core 下载的原件及登记、回执封装为 NDJSON，交给连接器。[2026-09 合成 CSV](../../tools/smoke/data-integration-wp2-8/amazon/fixtures/transaction_view-2026-09.csv)
+
+| 验收动作 | 实测结果 |
+| --- | --- |
+| 按所属公司和 Core 登记返回的 `fileId` 下载，再发布 | HTTP 200。Core 文件 `bd900a2e-5a10-4ec6-8f12-45fde8be5079` 写入发布事务的来源元数据。报表数据集 `922ac0b2-0e52-4ac3-aae7-ca3d9674cd19` 发布 v1。 |
+| 独立只读身份按 v1 事务下载 | 事务 `33e57ab6-e9a0-476b-84f0-79acd110bf4e` 关联文件 `37a2ad0d-d1f7-45f4-96f8-f20743c3ea10`。读回的 CSV 与 Core 原件、仓内样本逐字节一致，共 1282 字节，SHA-256 为 `f8aadfc4ef82939a8e544635e0004e216463a7de1c678ea330e522e6478dc508`，与登记值一致。 |
+| 保持账号、租户和 `fileId`，仅改用同租户另一家已建公司的 `companyId` | Core 返回 HTTP 404。拒绝前后，接收数据集与报表数据集各有一个版本、一个文件，两组事务 ID 和文件 ID 均相同。 |
+| 拒绝后再次按原事务下载 | 同一只读身份取回同一文件 ID，字节、长度与 SHA-256 均与首次下载一致。 |
+
+本次验收覆盖测试驱动的跨系统交付。生产作业、真实商户批次对账及修订文件的替代关系仍待确认。
+
 **普通上传证据。** [#128](https://github.com/zhusihan-python/OpenFoundry/pull/128) 的候选和 [#129](https://github.com/zhusihan-python/OpenFoundry/pull/129) 的候选分别验证发布与坏行拒绝。`ed1342fbb` 的隔离记录使用同一网关和两个测试租户。用独立只读身份按原事务重新列出文件，再取列表中的下载文件 ID。登记的两个 119 字节下载均与[合成订单原文件](evidence/di-02/orders.jsonl)逐字节相同。在仓库根目录执行 `shasum -a 256 docs/architecture/evidence/di-02/orders.jsonl` 可与 JSON 中的两次哈希对照。各批次的事务和文件 ID 仅在本次运行内关联。
 
 **S3 补验环境。** Chromium 普通向导、RustFS 对象源、真实网关、连接器、数据集服务与 PostgreSQL；两组织身份由本地夹具签发。第一次同步与失败重同步使用同一来源、对象键、同步任务和目标数据集。三个电商来源的真实对账仍等待各自获授权的源批次。
