@@ -57,6 +57,7 @@ func TestPostgresSourceWriteRefusesConfigPassword(t *testing.T) {
 	// of the wizard adds to an inline catalog or to a table, and each spelling
 	// of the key.
 	for _, body := range []string{
+		`{"name":"s3","connector_type":"s3","config":{"bucket":"orders","secret_key":"typed-secret"}}`,
 		`{"name":"mysql","connector_type":"mysql","config":{"database":"sales","Password":"typed-secret"}}`,
 		`{"name":"typed","connector_type":"postgresql","config":{"host":"orders-db","password":"typed-secret"}}`,
 		`{"name":"other spelling","connector_type":"postgres","config":{"host":"orders-db","password":"typed-secret"}}`,

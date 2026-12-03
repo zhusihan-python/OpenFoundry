@@ -11,6 +11,8 @@ import {
   createSourceWithCredential,
   emptySourceConfig,
   initialConfigValues,
+  awsKeys,
+  awsKeysProblem,
   loginProblem,
   MYSQL_SOURCE_TEMPLATE,
   POSTGRES_SOURCE_TEMPLATE,
@@ -104,6 +106,7 @@ const DEFAULT_TEMPLATE: ConnectorWizardTemplate = {
 
 const TEMPLATES: Record<string, ConnectorWizardTemplate> = {
   s3: {
+    credentials: 'aws_keys',
     configFields: [
       { key: 'bucket', label: 'Bucket', required: true, placeholder: 'company-raw-data' },
       { key: 'prefix', label: 'Prefix', placeholder: 'landing/orders/' },
@@ -392,9 +395,10 @@ export function NewSourcePage() {
 
   const selectedTemplate = selected ? templateFor(selected) : DEFAULT_TEMPLATE;
   const canConfigure = Boolean(selected);
-  const bindsCredential = selectedTemplate.credentials === 'bound';
+  const bindsAwsKeys = selectedTemplate.credentials === 'aws_keys';
+  const bindsCredential = bindsAwsKeys || selectedTemplate.credentials === 'bound';
   // Why the typed login cannot be saved, while it cannot.
-  const credentialIssue = bindsCredential ? loginProblem(credentialValues) : null;
+  const credentialIssue = bindsAwsKeys ? awsKeysProblem(credentialValues) : bindsCredential ? loginProblem(credentialValues) : null;
   // A PostgreSQL source is its table or its inline catalog: nothing is created until one of them is typed.
   const sourceEmpty = Boolean(selectedTemplate.table) && emptySourceConfig(selectedTemplate, configValues, advancedJson);
   const canCreate =
@@ -443,7 +447,7 @@ export function NewSourcePage() {
       if (selected.type === 'kafka' && !('topics' in config) && typeof config.topic === 'string') {
         config.topics = [config.topic];
       }
-      const typedLogin = bindsCredential ? tableLogin(credentialValues) : null;
+      const typedLogin = bindsAwsKeys ? awsKeys(credentialValues) : bindsCredential ? tableLogin(credentialValues) : null;
       const state = await createSourceWithCredential(
         dataConnection,
         { name: name.trim(), connector_type: selected.type, worker, config },

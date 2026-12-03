@@ -1220,6 +1220,9 @@ func connectorTypeKey(raw string) string {
 func normalizeConnectionConfig(connectorType string, raw json.RawMessage) (json.RawMessage, error) {
 	switch connectorTypeKey(connectorType) {
 	case "s3":
+		if models.HasS3WizardCredential(raw) {
+			return nil, errors.New("S3 config must not carry wizard access keys; bind credentials separately")
+		}
 		_, err := models.ParseS3SnapshotSource(raw)
 		return raw, err
 	case "mysql":

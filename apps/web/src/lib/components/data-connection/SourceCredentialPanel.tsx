@@ -18,7 +18,7 @@ export function SourceCredentialPanel({ state, busy, onRetry }: SourceCredential
       <div>
         <p className="of-eyebrow">Credential</p>
         <p className="of-text-muted" style={{ margin: '4px 0 0', fontSize: 12 }}>
-          The user and password typed for this source are saved as its own password credential, never in its config.
+          Credentials are saved separately for this source.
         </p>
       </div>
 
@@ -48,7 +48,7 @@ export function SourceCredentialPanel({ state, busy, onRetry }: SourceCredential
 
       {state.status === 'not_saved' ? (
         <p className="of-text-muted" style={{ margin: 0, fontSize: 12 }}>
-          No user and password were typed, so no credential was saved. Reading the table needs one: add it under Credentials on
+          No credential was entered. You can add one under Credentials on
           the source detail page.
         </p>
       ) : null}
