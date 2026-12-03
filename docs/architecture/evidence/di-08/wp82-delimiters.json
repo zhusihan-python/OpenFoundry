@@ -1,0 +1,160 @@
+{
+  "revision": "34a1f719db3d6c03d4cc396ce9fb01f10bbf3cc8",
+  "dataset": "f1dd358a-c94f-426e-bf19-08553f5e8856",
+  "versions": [
+    {
+      "version": 1,
+      "transaction": "5c6b154c-85f7-4d86-8fc6-5ef469a84964",
+      "options": {
+        "bom": "strip",
+        "quote": "",
+        "escape": "",
+        "header": true,
+        "charset": "UTF-8",
+        "delimiter": ";",
+        "headerRow": 1,
+        "nullValue": ""
+      },
+      "expected": [
+        {
+          "order_id": "0007",
+          "note": "east;west",
+          "amount_cents": 1255
+        },
+        {
+          "order_id": "A-2",
+          "note": "plain",
+          "amount_cents": 820
+        }
+      ],
+      "sha256": "560dd197a8f95f1c56e3b0255d92bf40933c4ba1eb19c96f37c9fe4ebfef3b9d",
+      "download_byte_equal": true,
+      "checks": {
+        "delimiter": true,
+        "preview_transaction": true,
+        "preview_columns": true,
+        "preview_rows": true,
+        "scan_transaction": true,
+        "scan_columns": true,
+        "scan_rows": true
+      },
+      "preview": {
+        "transaction": "5c6b154c-85f7-4d86-8fc6-5ef469a84964",
+        "columns": [
+          "order_id",
+          "note",
+          "amount_cents"
+        ],
+        "rows": [
+          {
+            "amount_cents": 1255,
+            "note": "east;west",
+            "order_id": "0007"
+          },
+          {
+            "amount_cents": 820,
+            "note": "plain",
+            "order_id": "A-2"
+          }
+        ]
+      },
+      "scan": {
+        "transaction": "5c6b154c-85f7-4d86-8fc6-5ef469a84964",
+        "columns": [
+          "order_id",
+          "note",
+          "amount_cents"
+        ],
+        "rows": [
+          {
+            "amount_cents": 1255,
+            "note": "east;west",
+            "order_id": "0007"
+          },
+          {
+            "amount_cents": 820,
+            "note": "plain",
+            "order_id": "A-2"
+          }
+        ]
+      }
+    },
+    {
+      "version": 2,
+      "transaction": "0fe634c2-9fe2-4f33-80c9-06d8204c3e8c",
+      "options": {
+        "bom": "strip",
+        "quote": "",
+        "escape": "",
+        "header": true,
+        "charset": "UTF-8",
+        "delimiter": ",",
+        "headerRow": 1,
+        "nullValue": ""
+      },
+      "expected": [
+        {
+          "order_id": "0007",
+          "note": "east,west",
+          "amount_cents": 1742
+        },
+        {
+          "order_id": "A-2",
+          "note": "plain",
+          "amount_cents": 820
+        }
+      ],
+      "sha256": "3c0a20012579df3f278e226eddcce9ee62bea1afa8c677dd54de67cb6a4b97e1",
+      "download_byte_equal": true,
+      "checks": {
+        "delimiter": true,
+        "preview_transaction": true,
+        "preview_columns": true,
+        "preview_rows": true,
+        "scan_transaction": true,
+        "scan_columns": true,
+        "scan_rows": true
+      },
+      "preview": {
+        "transaction": "0fe634c2-9fe2-4f33-80c9-06d8204c3e8c",
+        "columns": [
+          "order_id",
+          "note",
+          "amount_cents"
+        ],
+        "rows": [
+          {
+            "amount_cents": 1742,
+            "note": "east,west",
+            "order_id": "0007"
+          },
+          {
+            "amount_cents": 820,
+            "note": "plain",
+            "order_id": "A-2"
+          }
+        ]
+      },
+      "scan": {
+        "transaction": "0fe634c2-9fe2-4f33-80c9-06d8204c3e8c",
+        "columns": [
+          "order_id",
+          "note",
+          "amount_cents"
+        ],
+        "rows": [
+          {
+            "amount_cents": 1742,
+            "note": "east,west",
+            "order_id": "0007"
+          },
+          {
+            "amount_cents": 820,
+            "note": "plain",
+            "order_id": "A-2"
+          }
+        ]
+      }
+    }
+  ]
+}
