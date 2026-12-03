@@ -132,6 +132,25 @@
 
 **合成交接验收通过（候选 `05699aafc`）。** 执行 `bash tools/smoke/data-integration-wp2-3/run.sh lingxing-manifest`。两行商品首次发布返回 201；同一清单重投返回 200 和原事务。修改未投影字段并重发带新摘要的同批清单后，测试接收器在投影前以已保存的原文件摘要拒绝。租户 B 读取 A 的清单时由对象存储返回 403。A 的接收和商品数据集各保留一个版本，B 的商品数据集保持零版本；只读下载的原事务文件 ID、字节及 SHA-256 相同。上游清单、租户授权配对和接收编排由夹具提供；对象存储、S3 同步及 Dataset 提交与回读为真实服务。[分场景证据](evidence/di-02/lingxing-manifest.json) · [可复跑入口](../../tools/smoke/data-integration-wp2-8/manifest_smoke.py)
 
+### WP2.7 noon 订单行来源映射（2026-12-03）
+
+核对范围为业务仓 `UNILUME-AI/unilume@c6684d0` 的销售看板资源 `order_live`，到 OpenFoundry `40cbc2361` 的 AE 单店订单快照。业务仓另有 `order` 权威导出资源，通过 `item_ref` 与看板对账；本次沿用 WP2.8 已接入的看板样本。[两种资源的声明](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packs/noon/pack.ts#L863)
+
+| 环节 | 归属、数据与边界 | 入口 |
+| --- | --- | --- |
+| 订单取数 | 业务仓将 `order_live` 声明为 REST 看板快照，配置每 15 分钟触发，查询从快照日前 60 天至快照日。同步读取器调用 SDK，按项目、国家、日期窗口和页码获取 `total / hits`，每件商品一行。此处是代码声明的计划，生产调度待核实。 | [资源声明](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packs/noon/pack.ts#L983) · [同步读取器](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packages/sync/src/connector/backoffice-live.ts#L246) · [SDK 请求](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packages/noon/src/backoffice.ts#L86) |
+| 已提交批次与归属 | 登记器按租户和 `sync_runs.id` 读取成功运行及归档，向 `noon_rows.order_live` 提交 **append** 事务。已提交运行在同一租户、同一数据集内按 `provenance.runId` 去重。行带 `_store_id / _marketplace / _as_of`；事务保留来源键和运行上下文。非空文件为 `datasets/{tenantId}/{rid}/{transactionId}/rows.jsonl`，清单登记行数。这个 append 表示逐次保存取数结果，不能据此把行认作自上次以来的变更。 | [读取与查重](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packages/sync/src/pipeline/raw-datasets.ts#L48) · [行上下文、文件与事务](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packages/sync/src/pipeline/raw-datasets.ts#L81) |
+| 订单行与金额 | 上游映射 `item_nr → item_ref`、`order_nr → order_ref`、`offer_price → unit_price`、`currency_code → currency`，币种按 ISO 4217 校验。商品报价单价与 GMV、基础价需分列理解。上游订单管道按 `(_store_id, item_ref)` 去重；对象写入另有租户加 facet 标识的查询，两者服务不同入口。 | [字段声明](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packs/noon/pack.ts#L996) · [金额和币种](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packs/noon/pack.ts#L1052) · [管道行键](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packages/sync/pipelines/noon/noon_order_live.json#L2491) · [对象写入](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packages/sync/src/mapping/order-item.ts#L30) |
+| OpenFoundry 接收与重投 | 现有验收将本地构造的两批增量写到 S3 对象 `noon-order-live/exports/order-lines.ndjson`。连接器提交原始数据集事务后，交付脚本按该事务下载，用指定父版本和本批行合成完整快照。单店夹具按 `item_nr` 覆盖行，限定 AE/AED、固定店铺，并从行号推导订单号。发布键为 `noon:{本端原始数据集ID}:{本端原始事务ID}`；重投须保留该事务和父版本。上游已提交事务到此对象或本端批次的生产交接仍待定位。 | [对象与列](../../tools/smoke/data-integration-wp2-8/noon/smoke.py#L19) · [行合成](../../tools/smoke/data-integration-wp2-8/noon/smoke.py#L29) · [同步、回读与发布](../../tools/smoke/data-integration-wp2-8/noon/smoke.py#L174) |
+
+**逐行对照。** 本地回放首行 `NRPL0001-1` 经现有投影得到订单号 `NRPL0001`、单价 `49`、币种 `AED`。验收脚本构造后续批次，使同一行变为 `49.25 AED`。该回放未提供独立的 `order_nr`，且同一行初始的报价、基础价与 GMV 相等；字段来源应按映射代码核对。[样本首行](../../tools/smoke/data-integration-wp2-8/noon/replay.ndjson#L1) · [后续批次构造](../../tools/smoke/data-integration-wp2-8/noon/smoke.py#L198)
+
+**进入交接验收前需确认。** 来源维护方与接入组需约定按租户授权读取哪个已提交事务、如何绑定店铺及市场，以及窗口快照内订单缺席、迟到或乱序时如何更新目标版本。建议先用同一租户两家店的相同 `item_nr` 做隔离样本，让 `offer_price` 与 `base_price / gmv_lcy` 取不同值，并让真实形状的 `order_nr` 独立于行号；据此确认业务键和金额映射后再设计重投。真实抽取批次及生产授权继续待核验。
+
+**双店合成验收（服务代码 `40cbc2361`）。** 同一租户两家 AE 店铺都使用 `NRPL0001-1`。单价来源通过：A 店报价为 49.25 AED，仅改变基础价和 GMV，两个版本的 Pipeline 下载仍为 49.25；B 店报价为 79.75 时，下载金额为 79.75。店铺归属失败：分批交付 B 后只剩一行，店铺仍为 A，覆盖了 A 的现行价格；两店同批交付则在 `materialize` 报重复行，零新增订单快照。v1 的原事务文件仍可按原哈希下载。测试使用本地 RustFS、真实 S3 同步、Dataset 和固定版本 Pipeline，店铺标识来自合成输入；结论适用于现有单店验收投影。[输入、事务与下载记录](evidence/di-02/noon-two-stores.json)
+
+**双店行键修复复验（`98f780a2b`）。** 同租户快照以来源店铺与订单行号为键，输出保留来源店铺。两家店同号 `NRPL0001-1` 分批交付 A、B，另在独立空数据集同批交付 B、A。只读账号从两次固定版本 Pipeline 下载的六列产物逐字节相同，各有两行：`RPL01-NAE / 49.25 AED` 和 `RPL02-NAE / 79.75 AED`。此前只含 A 的版本仍可按原文件哈希回读。[双店复验证据](evidence/di-02/noon-store-key.json)
+
 **普通上传证据。** [#128](https://github.com/zhusihan-python/OpenFoundry/pull/128) 的候选和 [#129](https://github.com/zhusihan-python/OpenFoundry/pull/129) 的候选分别验证发布与坏行拒绝。`ed1342fbb` 的隔离记录使用同一网关和两个测试租户。用独立只读身份按原事务重新列出文件，再取列表中的下载文件 ID。登记的两个 119 字节下载均与[合成订单原文件](evidence/di-02/orders.jsonl)逐字节相同。在仓库根目录执行 `shasum -a 256 docs/architecture/evidence/di-02/orders.jsonl` 可与 JSON 中的两次哈希对照。各批次的事务和文件 ID 仅在本次运行内关联。
 
 **S3 补验环境。** Chromium 普通向导、RustFS 对象源、真实网关、连接器、数据集服务与 PostgreSQL；两组织身份由本地夹具签发。第一次同步与失败重同步使用同一来源、对象键、同步任务和目标数据集。三个电商来源的真实对账仍等待各自获授权的源批次。
