@@ -6,6 +6,7 @@ import type { CreateSourceRequest, Credential, SetCredentialRequest, Source } fr
 import {
   MYSQL_SOURCE_TEMPLATE,
   POSTGRES_SOURCE_TEMPLATE,
+  awsKeys,
   bindSourceCredential,
   buildSourceConfig,
   createSourceWithCredential,
@@ -315,5 +316,14 @@ describe('MySQL snapshot source', () => {
       sync: { mysql_table: { schema: 'sales', name: 'orders' } },
     });
     expect(() => buildSourceConfig(MYSQL_SOURCE_TEMPLATE, { table: 'orders' }, {}, '{}')).toThrow(/database/);
+  });
+});
+
+it('binds a complete S3 key pair using the snapshot reader format', () => {
+  expect(awsKeys({})).toBeNull();
+  expect(() => awsKeys({ access_key: 'access' })).toThrow();
+  expect(() => awsKeys({ secret_key: 'secret' })).toThrow();
+  expect(awsKeys({ access_key: 'access', secret_key: 'secret' })).toEqual({
+    kind: 'aws_keys', value: JSON.stringify({ access_key_id: 'access', secret_access_key: 'secret' }),
   });
 });

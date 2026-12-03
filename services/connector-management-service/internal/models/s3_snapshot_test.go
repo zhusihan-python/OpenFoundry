@@ -53,3 +53,8 @@ func TestGalleryAdvertisesOnlyImplementedNativeBatchSync(t *testing.T) {
 		require.Equal(t, want, found)
 	}
 }
+
+func TestS3WizardKeysHiddenInSourceView(t *testing.T) {
+	raw := json.RawMessage(`{"Bucket":"orders","Access_Key":"old","SECRET_KEY":"secret"}`)
+	require.JSONEq(t, `{"Bucket":"orders"}`, string(SourceConfigView("S3", raw)))
+}

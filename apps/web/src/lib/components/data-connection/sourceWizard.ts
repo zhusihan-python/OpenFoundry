@@ -34,7 +34,7 @@ export interface ConnectorWizardTemplate {
    * config. `bound` keeps them out of it: the wizard saves them as the new
    * source's own credential once the source exists.
    */
-  credentials?: 'config' | 'bound';
+  credentials?: 'config' | 'bound' | 'aws_keys';
 }
 
 /** Both database sources use the service endpoint and a separately bound login. */
@@ -159,7 +159,7 @@ export function buildSourceConfig(
     const value = coerceFieldValue(field, raw);
     if (value !== undefined) config[field.key] = value;
   }
-  if (template.credentials !== 'bound') {
+  if (!template.credentials || template.credentials === 'config') {
     for (const field of template.credentialFields) {
       const raw = credentialValues[field.key] ?? '';
       if (raw.trim()) config[field.key] = raw;
@@ -228,6 +228,20 @@ export function tableLogin(credentialValues: Record<string, string>): SetCredent
   const password = credentialValues.password ?? '';
   if (user === '' && password === '') return null;
   return { kind: 'password', value: JSON.stringify({ username: user, password }) };
+}
+
+export function awsKeysProblem(values: Record<string, string>): string | null {
+  const access = Boolean(values.access_key?.trim());
+  const secret = Boolean(values.secret_key);
+  return access === secret ? null : 'Enter both the access key and secret key, or clear both.';
+}
+
+export function awsKeys(values: Record<string, string>): SetCredentialRequest | null {
+  const problem = awsKeysProblem(values);
+  if (problem) throw new Error(problem);
+  const access = values.access_key?.trim();
+  if (!access) return null;
+  return { kind: 'aws_keys', value: JSON.stringify({ access_key_id: access, secret_access_key: values.secret_key }) };
 }
 
 /** The calls the wizard makes between creating a source and using it. */

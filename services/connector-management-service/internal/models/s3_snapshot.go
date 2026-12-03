@@ -19,6 +19,24 @@ type S3SnapshotSource struct {
 
 var s3BucketName = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`)
 
+func isS3WizardCredential(name string) bool {
+	return strings.EqualFold(name, "access_key") || strings.EqualFold(name, "secret_key")
+}
+
+// HasS3WizardCredential detects the legacy fields emitted by the ordinary wizard.
+func HasS3WizardCredential(raw json.RawMessage) bool {
+	var root map[string]json.RawMessage
+	if json.Unmarshal(raw, &root) != nil {
+		return false
+	}
+	for key := range root {
+		if isS3WizardCredential(key) {
+			return true
+		}
+	}
+	return false
+}
+
 // ParseS3SnapshotSource returns nil for an existing catalog-only connection.
 func ParseS3SnapshotSource(raw json.RawMessage) (*S3SnapshotSource, error) {
 	if len(raw) == 0 {

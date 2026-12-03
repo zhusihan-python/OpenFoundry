@@ -50,15 +50,10 @@ func ParsePostgresSnapshotSource(raw json.RawMessage) (*SnapshotTable, error) {
 }
 
 // SourceConfigView is the config of a source as an HTTP answer carries it.
-// A PostgreSQL or MySQL source may hold a plaintext password at the root of its
-// config: wizards and API clients wrote one there before the login was bound
-// as the source's credential, which is the only login a table read uses. The
-// view leaves that key out, whatever its case, and changes nothing else. The
-// stored config is never touched, so an existing source keeps working as it
-// did.
+// Hide legacy root passwords and S3 wizard key pairs without mutating stored configs.
 func SourceConfigView(connectorType string, config json.RawMessage) json.RawMessage {
 	key := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(connectorType), "-", "_"))
-	if key != "postgresql" && key != "postgres" && key != "mysql" {
+	if key != "postgresql" && key != "postgres" && key != "mysql" && key != "s3" {
 		return config
 	}
 	if len(config) == 0 {
@@ -70,7 +65,7 @@ func SourceConfigView(connectorType string, config json.RawMessage) json.RawMess
 	}
 	before := len(root)
 	for name := range root {
-		if strings.EqualFold(name, "password") {
+		if (key == "s3" && isS3WizardCredential(name)) || (key != "s3" && strings.EqualFold(name, "password")) {
 			delete(root, name)
 		}
 	}
