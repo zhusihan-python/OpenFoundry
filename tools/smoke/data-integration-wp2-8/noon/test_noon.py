@@ -22,6 +22,24 @@ class OrderLiveReplay(unittest.TestCase):
         self.assertEqual([row["order_nr"] for row in result], ["NRPL0001", "NRPL0001"])
         self.assertEqual(len({row["item_nr"] for row in result}), 2)
 
+    def test_same_item_across_stores(self):
+        first = dict(self.rows[0], offer_price="49.25", base_price=72, gmv_lcy=98.50)
+        second = dict(first, _store_id="RPL02-NAE", offer_price="79.75", base_price=91, gmv_lcy=159.50)
+        together = materialize([], [second, first])
+        separate = materialize(materialize([], [first]), [second])
+        self.assertEqual(together, separate)
+        self.assertEqual([(r["store"], r["item_nr"], r["unit_price"]) for r in separate],
+                         [("RPL01-NAE", "NRPL0001-1", "49.25"), ("RPL02-NAE", "NRPL0001-1", "79.75")])
+        updated = materialize(separate, [dict(first, offer_price="50")])
+        self.assertEqual(updated[0]["unit_price"], "50")
+        self.assertEqual(updated[1], separate[1])
+
+    def test_unattributed_order_line_is_rejected(self):
+        row = dict(self.rows[0])
+        del row["_store_id"]
+        with self.assertRaisesRegex(ValueError, "missing source store"):
+            materialize([], [row])
+
     def test_projection(self):
         for version, count, price in ((1, 3, "49"), (2, 5, "49.25")):
             rows = projection(version)
