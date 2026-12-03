@@ -1,0 +1,95 @@
+{
+  "revision": "40cbc2361a47577edc8f13d8abc6986afd7f67f3",
+  "tenant": "2b7e6257-77a2-4955-a9c8-d6bd7045be49",
+  "item": "NRPL0001-1",
+  "raw_dataset": "34b804fb-2867-4a02-a5e4-003af46bd649",
+  "order_line_dataset": "6b1bf09c-fc87-4fb0-a0b8-fd6caf961ad7",
+  "batches": [
+    {
+      "version": 1,
+      "source": {
+        "_store_id": "RPL01-NAE",
+        "item_nr": "NRPL0001-1",
+        "offer_price": 49.25,
+        "base_price": 72,
+        "gmv_lcy": 98.5,
+        "currency_code": "AED"
+      },
+      "raw_transaction": "2979c57d-e6e0-44e6-999a-d3785d047ab8",
+      "input_transaction": "cffa962d-9273-4c1d-8980-b1a614eba1c7",
+      "output_transaction": "a2acce1a-dc72-41c4-b42e-7d9a6184311e",
+      "output_file": "df8a0faf-1e8d-4bb3-8a8b-7db07bcb5f75",
+      "sha256": "0179da3fa891fe1bc1a64d2543b363ff4d3d468a6262589c335cebbde531f986",
+      "rows": [
+        {
+          "currency": "AED",
+          "item_nr": "NRPL0001-1",
+          "market": "AE",
+          "order_nr": "NRPL0001",
+          "store": "RPL01-NAE",
+          "unit_price": "49.25"
+        }
+      ]
+    },
+    {
+      "version": 2,
+      "source": {
+        "_store_id": "RPL01-NAE",
+        "item_nr": "NRPL0001-1",
+        "offer_price": 49.25,
+        "base_price": 81,
+        "gmv_lcy": 123.75,
+        "currency_code": "AED"
+      },
+      "raw_transaction": "e29809bd-dae5-4043-8e01-1eb690bb2773",
+      "input_transaction": "31baa3b7-ca09-4d1a-a0a6-31efcef8d8b0",
+      "output_transaction": "8de60c4e-8492-4cbc-9937-c9f8e35cca32",
+      "output_file": "f2d9526f-a8ba-48db-8ad8-ee459f554a60",
+      "sha256": "0179da3fa891fe1bc1a64d2543b363ff4d3d468a6262589c335cebbde531f986",
+      "rows": [
+        {
+          "currency": "AED",
+          "item_nr": "NRPL0001-1",
+          "market": "AE",
+          "order_nr": "NRPL0001",
+          "store": "RPL01-NAE",
+          "unit_price": "49.25"
+        }
+      ]
+    },
+    {
+      "version": 3,
+      "source": {
+        "_store_id": "RPL02-NAE",
+        "item_nr": "NRPL0001-1",
+        "offer_price": 79.75,
+        "base_price": 91,
+        "gmv_lcy": 159.5,
+        "currency_code": "AED"
+      },
+      "raw_transaction": "a2dc60e2-1bd9-4647-8420-f59c32c25757",
+      "input_transaction": "5efd915c-0461-4b59-96e5-b07ef1754864",
+      "output_transaction": "b820163e-8d0a-4c0b-90dc-267aea5264c0",
+      "output_file": "3e47eafe-c650-49b2-b7b2-93dfb6a8e976",
+      "sha256": "2d1040095e692006dc460884f9bcbec41c6f317f1087da8c0f024b7acf3e4cb1",
+      "rows": [
+        {
+          "currency": "AED",
+          "item_nr": "NRPL0001-1",
+          "market": "AE",
+          "order_nr": "NRPL0001",
+          "store": "RPL01-NAE",
+          "unit_price": "79.75"
+        }
+      ]
+    }
+  ],
+  "pipeline": "b512536c-92e2-4726-ad56-242f9b4a95b6",
+  "output_dataset": "8ac708a7-315f-4e7b-b27d-2f62f249f6a2",
+  "offer_price_matches": true,
+  "stores_preserved": false,
+  "paired_raw_transaction": "af4dac80-ca9b-4075-bdd9-1139f75415a9",
+  "same_batch": "invalid or duplicate replay order line",
+  "paired_added_versions": 0,
+  "first_download_unchanged": true
+}

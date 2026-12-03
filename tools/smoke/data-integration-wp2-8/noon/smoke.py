@@ -27,23 +27,27 @@ def encode(rows):
 
 
 def materialize(previous, delta):
-    """Overlay this committed batch on its pinned predecessor within the single fixture store."""
-    items = {row["item_nr"]: row for row in previous}
+    """Overlay this committed batch on its pinned predecessor within a tenant, keyed by source store and order item."""
+    items = {(row["store"], row["item_nr"]): row for row in previous}
     seen = set()
     for row in delta:
         item = row["item_nr"]
+        store = row.get("_store_id")
+        if not isinstance(store, str) or not store.strip():
+            raise ValueError("missing source store for order line")
+        key = (store, item)
         parts = re.fullmatch(r"([A-Z0-9]+)-[0-9]+", item)
-        if not parts or item in seen or not row["sku"]:
+        if not parts or key in seen or not row["sku"]:
             raise ValueError("invalid or duplicate replay order line")
         if row["country_code"] != "AE" or row["currency_code"] != "AED":
             raise ValueError("unexpected market or currency for AE fixture")
         price = Decimal(str(row["offer_price"]))
         if not price.is_finite() or price < 0:
             raise ValueError("invalid order line unit price")
-        seen.add(item)
-        items[item] = dict(store=STORE, market="AE", order_nr=parts[1], item_nr=item,
+        seen.add(key)
+        items[key] = dict(store=store, market="AE", order_nr=parts[1], item_nr=item,
                           sku=row["sku"], unit_price=str(price), currency=row["currency_code"])
-    return [items[item] for item in sorted(items)]
+    return [items[key] for key in sorted(items)]
 
 
 def expected(version):

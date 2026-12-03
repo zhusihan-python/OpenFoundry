@@ -11,7 +11,7 @@ The five synthetic sales-dashboard hits in replay.ndjson come from the in-memory
 [upstream QA replay](https://github.com/UNILUME-AI/unilume/blob/6f3103e82248bcd33cd375be5338c207298ae04b/packages/sync/src/connector/noon-replay.ts#L346),
 with to_date 2026-11-20 and pages of two. The downstream projection uses the
 [order_live mapping](https://github.com/UNILUME-AI/unilume/blob/6f3103e82248bcd33cd375be5338c207298ae04b/packages/sync/pipelines/noon/noon_order_live.json).
-The item number identifies one line in the fixture store and market. Its numeric suffix identifies the item within the order.
+The staged rows carry the fixture store in `_store_id`, as in an upstream committed export. Within a tenant, the store and item number together identify one order line. Its numeric suffix identifies the item within the order.
 The amount is the offered unit price in the stated currency.
 
 The test stages two controlled deltas for one QA store. The first contains three items.
