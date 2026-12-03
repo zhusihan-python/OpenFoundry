@@ -327,3 +327,17 @@ it('binds a complete S3 key pair using the snapshot reader format', () => {
     kind: 'aws_keys', value: JSON.stringify({ access_key_id: 'access', secret_access_key: 'secret' }),
   });
 });
+
+it('keeps S3 prefix-only catalogs and resolves snapshot keys relative to the directory', () => {
+  const template: ConnectorWizardTemplate = {
+    s3Snapshot: true, configFields: ['bucket', 'prefix', 'object_key'].map(key => ({ key, label: key })),
+    credentialFields: [], notes: [],
+  };
+  const config = (prefix: string, object_key: string) => buildSourceConfig(template, { bucket: 'orders', prefix, object_key }, {}, '{}');
+  expect(config('daily/', '')).toEqual({ bucket: 'orders', prefix: 'daily/' });
+  expect(config('', 'daily/a')).toEqual({ bucket: 'orders', sync: { object_key: 'daily/a' } });
+  for (const prefix of ['daily', 'daily/']) {
+    expect(config(prefix, '门店 01+a')).toEqual({ bucket: 'orders', sync: { object_key: 'daily/门店 01+a' } });
+  }
+  expect(() => config('daily', '/a')).toThrow();
+});

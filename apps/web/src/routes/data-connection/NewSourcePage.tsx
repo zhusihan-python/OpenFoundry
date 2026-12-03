@@ -107,9 +107,14 @@ const DEFAULT_TEMPLATE: ConnectorWizardTemplate = {
 const TEMPLATES: Record<string, ConnectorWizardTemplate> = {
   s3: {
     credentials: 'aws_keys',
+    s3Snapshot: true,
     configFields: [
       { key: 'bucket', label: 'Bucket', required: true, placeholder: 'company-raw-data' },
       { key: 'prefix', label: 'Prefix', placeholder: 'landing/orders/' },
+      {
+        key: 'object_key', label: 'Object key', placeholder: 'daily.ndjson',
+        description: 'NDJSON file to publish, relative to Prefix or to the bucket root when Prefix is empty.',
+      },
       { key: 'region', label: 'Region', placeholder: 'us-east-1' },
       { key: 'endpoint_url', label: 'Endpoint URL', placeholder: 'https://s3.us-east-1.amazonaws.com' },
       {
@@ -123,7 +128,7 @@ const TEMPLATES: Record<string, ConnectorWizardTemplate> = {
       { key: 'access_key', label: 'Access key', kind: 'aws_access_key', requiredForTest: false },
       { key: 'secret_key', label: 'Secret key', kind: 'aws_secret_key', requiredForTest: false },
     ],
-    notes: ['S3 can discover inline table definitions immediately, or use bucket and prefix for file sync setup.'],
+    notes: ['For a single-object snapshot, enter the bucket and object key. The service supplies the endpoint and region.'],
   },
   gcs: {
     configFields: [

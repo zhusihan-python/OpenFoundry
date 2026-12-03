@@ -34,6 +34,7 @@ export interface ConnectorWizardTemplate {
    * config. `bound` keeps them out of it: the wizard saves them as the new
    * source's own credential once the source exists.
    */
+  s3Snapshot?: boolean;
   credentials?: 'config' | 'bound' | 'aws_keys';
 }
 
@@ -155,6 +156,7 @@ export function buildSourceConfig(
   const config: Record<string, unknown> = {};
   for (const field of template.configFields) {
     if (field.key === template.table?.schemaField || field.key === template.table?.nameField) continue;
+    if (template.s3Snapshot && field.key === 'object_key') continue;
     const raw = configValues[field.key] ?? '';
     const value = coerceFieldValue(field, raw);
     if (value !== undefined) config[field.key] = value;
@@ -177,6 +179,19 @@ export function buildSourceConfig(
       throw new Error('Advanced config must be a JSON object.');
     }
     Object.assign(config, parsed);
+  }
+  const objectKey = configValues.object_key;
+  if (template.s3Snapshot && objectKey) {
+    if (objectKey.startsWith('/')) throw new Error('Enter an object key relative to the prefix or bucket.');
+    const { prefix, ...settings } = config;
+    const extra = Object.keys(settings).filter((key) => !['bucket', 'sync', 'url'].includes(key));
+    if (extra.length) throw new Error(`Clear these settings for a single-object snapshot: ${extra.join(', ')}.`);
+    if (prefix !== undefined && typeof prefix !== 'string') throw new Error('Prefix must be a directory path.');
+    if (prefix && settings.url) throw new Error('Use either Prefix or an advanced S3 URL for the directory.');
+    if (settings.sync !== undefined && !isRecord(settings.sync)) throw new Error('Advanced sync must be an object.');
+    const directory = prefix ? prefix.replace(/\/?$/, '/') : '';
+    settings.sync = { ...settings.sync, object_key: directory + objectKey };
+    return settings;
   }
   if (template.table) writeTable(config, template.table, configValues);
   return config;
