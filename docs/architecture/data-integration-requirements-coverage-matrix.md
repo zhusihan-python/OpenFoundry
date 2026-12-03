@@ -261,14 +261,19 @@
 - 基础预览：单版本 data+schema 回看、range diff、key matching、schema diff、bisect、retention 下的可读边界、CSV 解析。不依赖 SQL，可在本项 P1 窗口关闭。
 - SQL 扩展：「Follow a SQL query through time」（Refine query 后随版本移动，`time-travel/en.md:50-54`）依赖 DI-09（阶段 4，P2）。产品在 T9 中定：随 DI-09 一起关闭，或保留在本项、作为本项的关闭门槛。裁决前本项不宣告整体完成。
 
-**已有实现与证据**：
+**2026-12-03 分批验收。** 两次独立运行均使用 `34a1f719d`、本地 Docker 服务、测试租户和同一组两行订单；每批各自发布 v1 和 v2，事务 ID 在各自批次内核对。
+
+- **WP8.1 页面历史预览通过。** Chromium 在详情页依次选择 [v2](evidence/di-08/step-1-v2.png)、[v1](evidence/di-08/step-2-v1.png)、[再次选择 v2](evidence/di-08/step-3-v2.png)。订单 `0007` 的金额依次为 1742、1255、1742，对照订单 `A-2` 始终为 820。每次选择的事务和两行页面值都与对应的只读下载一致。身份引导和用户资料使用本地桩，预览和下载经过真实服务。[页面取证](evidence/di-08/wp81-page.json) · [v1 下载](evidence/di-08/orders-v1.csv) · [v2 下载](evidence/di-08/orders-v2.csv)
+- **WP8.2 固定版本 CSV 分隔符通过。** v2 成为最新版本后，按原事务读取的 v1 配置仍为分号，v2 为逗号。按版本调用预览和行扫描，两个入口都保留订单号前导零，且将带引号的 `east;west` 或 `east,west` 读为一个字段。每版下载与其发布输入逐字节相同。[配置、列序、行值和 SHA-256](evidence/di-08/wp82-delimiters.json)
+
+**历史盘点时的实现与证据**：
 - C：预览参数——[views_schema_preview.go:423](../../services/dataset-versioning-service/internal/handlers/views_schema_preview.go) previewQuery 仅 limit/offset/format，无 version/ts 入参。
 - B：Time Travel 原语——GetViewAt（views_schema_preview.go:116 + [parity.go:1266](../../services/dataset-versioning-service/internal/repo/parity.go) ts/txnID 取视图）已实现但未接到预览 API。
 - C：前端——[DatasetDetailPage.tsx:687](../../apps/web/src/routes/datasets/DatasetDetailPage.tsx) 版本列表（VersionsTable），列表≠按版本回看。
 - C：CSV——[file_rows.go:367-455](../../services/dataset-versioning-service/internal/handlers/file_rows.go) 固定首行/逗号 tab/BOM；官方 csv-parsing 细点的参数全集未覆盖。
 - A：版本绑定下载（P1 smoke「版本绑定下载」场景）；A：Excel 导入数据集的 /preview、/schema、/files/rows 三端一致（P3.1 验收）。
 
-**缺口**：预览 API 的 version/ts 参数映射；CSV 解析配置的持久化与参数化；基础预览能力（diff/key matching/schema diff/bisect/retention）的分批清单；SQL 扩展的归属（T9）。
+**历史盘点列出的缺口（本轮覆盖范围见上）**：预览 API 的 version/ts 参数映射；CSV 解析配置的持久化与参数化；基础预览能力（diff/key matching/schema diff/bisect/retention）的分批清单；SQL 扩展的归属（T9）。
 
 **前置依赖/协作边界**：SQL 扩展依赖 DI-09；diff/retention 涉及版本保留策略（架构组）；CSV 配置的消费方为 DI-03（P2 结构推断）与 DI-11。
 
