@@ -1,0 +1,74 @@
+{
+  "dataset": "c4efdfe4-10db-4ec4-9a25-75f2bcc25ada",
+  "A_before": {
+    "version": 1,
+    "transaction": "ec811639-e3dc-4f7b-ac18-239db9201af9",
+    "file": "41ae519d-caf3-4fa1-9417-019b660b6a88",
+    "bytes": 109,
+    "sha256": "9a7472e92fe8f81bf059faabaf7de7de8fd19a40cd60437c8f1570c7d92e9f87"
+  },
+  "B": {
+    "versions": {
+      "status": 404,
+      "body": "{\"error\":\"dataset not found\"}\n",
+      "redirect": false
+    },
+    "files": {
+      "status": 404,
+      "body": "{\"error\":\"dataset not found\"}\n",
+      "redirect": false
+    },
+    "download": {
+      "status": 404,
+      "body": "{\"error\":\"dataset not found\"}\n",
+      "redirect": false
+    }
+  },
+  "source_select": {
+    "before": true,
+    "after": false,
+    "read_after_revoke": "permission denied"
+  },
+  "failed_run": {
+    "id": "8b95985d-153f-4d9b-8084-e7c3353c46be",
+    "status": "failed",
+    "error": "PostgreSQL source table is unavailable or unreadable",
+    "dataset_version_id": null
+  },
+  "A_after": {
+    "version": 1,
+    "transaction": "ec811639-e3dc-4f7b-ac18-239db9201af9",
+    "file": "41ae519d-caf3-4fa1-9417-019b660b6a88",
+    "bytes": 109,
+    "sha256": "9a7472e92fe8f81bf059faabaf7de7de8fd19a40cd60437c8f1570c7d92e9f87"
+  },
+  "revision": "f30056495",
+  "source": "54aecbc5-9572-4824-922b-4d41b9c1226f",
+  "sync": "a5d9ecd5-c3fc-4c10-9275-8f7ff1fad5e0",
+  "first_run": "e1541041-500f-4d2e-9929-bbca448d44d9",
+  "table": "sales.orders",
+  "rows": [
+    {
+      "order_id": "0007",
+      "amount_cents": 1255,
+      "batch": "first"
+    },
+    {
+      "order_id": "0011",
+      "amount_cents": 0,
+      "batch": "first"
+    }
+  ],
+  "files_before": [
+    [
+      "ec811639-e3dc-4f7b-ac18-239db9201af9",
+      "41ae519d-caf3-4fa1-9417-019b660b6a88"
+    ]
+  ],
+  "files_after": [
+    [
+      "ec811639-e3dc-4f7b-ac18-239db9201af9",
+      "41ae519d-caf3-4fa1-9417-019b660b6a88"
+    ]
+  ]
+}
