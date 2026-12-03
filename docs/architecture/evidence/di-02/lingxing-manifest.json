@@ -1,0 +1,91 @@
+{
+  "revision": "05699aafc8bd1fa1c24d8ac3262a5e5ca9371880",
+  "scope": "synthetic committed manifest; test receiver, local tenant grants; real RustFS, Connector and Dataset services",
+  "manifest": {
+    "tenant": "tenant-A",
+    "dataset": "dataset-1",
+    "transaction": "txn-1",
+    "status": "COMMITTED",
+    "object": "tenant-A/dataset-1/txn-1/rows.jsonl",
+    "rows": 2,
+    "sha256": "81b85e76cbaf4632f74471ca17892389807a2ac493a5930c42d088ccb302f9c6"
+  },
+  "first": {
+    "status": 201,
+    "batch": "29b70111fba9b2290ceb40aedba46d98eaf6226caf03eb90c169b9bac840d628",
+    "transaction": "00933cd5-7b8f-47c2-9895-d05e65344b16",
+    "request_fingerprint": "2a7108730bedd15981d479db14835ee679e2fa4f375cb682ba601010f957d025",
+    "sha256": "8ba3bcfe117c1b4cfbfa73c797a6f6e24bed32509b2a622d2a6598fa571a8818"
+  },
+  "replay": {
+    "status": 200,
+    "batch": "29b70111fba9b2290ceb40aedba46d98eaf6226caf03eb90c169b9bac840d628",
+    "transaction": "00933cd5-7b8f-47c2-9895-d05e65344b16",
+    "request_fingerprint": "2a7108730bedd15981d479db14835ee679e2fa4f375cb682ba601010f957d025",
+    "sha256": "8ba3bcfe117c1b4cfbfa73c797a6f6e24bed32509b2a622d2a6598fa571a8818"
+  },
+  "conflict": {
+    "outcome": "original_hash_conflict",
+    "batch": "29b70111fba9b2290ceb40aedba46d98eaf6226caf03eb90c169b9bac840d628",
+    "original": "81b85e76cbaf4632f74471ca17892389807a2ac493a5930c42d088ccb302f9c6",
+    "received": "e7809b4b02145f3ea87bffb3ffb716d9f4a2c09df2fd739229f11bd26938bea3"
+  },
+  "tenant_B": {
+    "outcome": "manifest_read_denied",
+    "store_status": 403
+  },
+  "after_first": {
+    "received_A": [
+      [
+        1,
+        "893f96c8-a3c6-46ea-b1af-932ac38854f8"
+      ]
+    ],
+    "products_A": [
+      [
+        1,
+        "00933cd5-7b8f-47c2-9895-d05e65344b16"
+      ]
+    ],
+    "products_B": []
+  },
+  "after_refusals": {
+    "received_A": [
+      [
+        1,
+        "893f96c8-a3c6-46ea-b1af-932ac38854f8"
+      ]
+    ],
+    "products_A": [
+      [
+        1,
+        "00933cd5-7b8f-47c2-9895-d05e65344b16"
+      ]
+    ],
+    "products_B": []
+  },
+  "receiver_calls": {
+    "project": 2,
+    "sync": 1,
+    "publish": 2
+  },
+  "original_readback": {
+    "file": "e610997c-e2a6-4be7-a253-330a019819e2",
+    "rows": [
+      {
+        "id": 11,
+        "sku": "0007",
+        "product_name": "样品甲",
+        "cg_price": "0.00"
+      },
+      {
+        "id": 12,
+        "sku": "W-2",
+        "product_name": "样品乙",
+        "cg_price": "9.25"
+      }
+    ],
+    "bytes": 135,
+    "sha256": "8ba3bcfe117c1b4cfbfa73c797a6f6e24bed32509b2a622d2a6598fa571a8818"
+  }
+}

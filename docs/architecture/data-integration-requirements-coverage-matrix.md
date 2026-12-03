@@ -130,7 +130,7 @@
 
 **待确认与验收。** 来源维护方需确认能否按上述租户范围提供已提交清单、摘要和只读文件入口。随后可用合成清单联测正常交付、同批重投、同批改内容拒绝和跨租户拒绝；真实批次对账继续等待获授权的脱敏导出。零行快照沿用当前暂停发布行为，覆盖既有商品版本需产品另行确认。[商品投影与空快照处理](../../tools/smoke/data-integration-wp2-8/products.py#L32)
 
-**合成交接验收。** 从模拟来源维护方交付的已提交清单开始，按固定批次发布，验证同批重投、只修改未投影字段和跨租户拒绝。以两租户版本清单、原事务文件和只读下载为判据。涉及 WP2.8 验收入口及本节记录。
+**合成交接验收通过（候选 `05699aafc`）。** 执行 `bash tools/smoke/data-integration-wp2-3/run.sh lingxing-manifest`。两行商品首次发布返回 201；同一清单重投返回 200 和原事务。修改未投影字段并重发带新摘要的同批清单后，测试接收器在投影前以已保存的原文件摘要拒绝。租户 B 读取 A 的清单时由对象存储返回 403。A 的接收和商品数据集各保留一个版本，B 的商品数据集保持零版本；只读下载的原事务文件 ID、字节及 SHA-256 相同。上游清单、租户授权配对和接收编排由夹具提供；对象存储、S3 同步及 Dataset 提交与回读为真实服务。[分场景证据](evidence/di-02/lingxing-manifest.json) · [可复跑入口](../../tools/smoke/data-integration-wp2-8/manifest_smoke.py)
 
 **普通上传证据。** [#128](https://github.com/zhusihan-python/OpenFoundry/pull/128) 的候选和 [#129](https://github.com/zhusihan-python/OpenFoundry/pull/129) 的候选分别验证发布与坏行拒绝。`ed1342fbb` 的隔离记录使用同一网关和两个测试租户。用独立只读身份按原事务重新列出文件，再取列表中的下载文件 ID。登记的两个 119 字节下载均与[合成订单原文件](evidence/di-02/orders.jsonl)逐字节相同。在仓库根目录执行 `shasum -a 256 docs/architecture/evidence/di-02/orders.jsonl` 可与 JSON 中的两次哈希对照。各批次的事务和文件 ID 仅在本次运行内关联。
 
