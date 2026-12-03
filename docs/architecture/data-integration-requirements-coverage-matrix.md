@@ -151,6 +151,25 @@
 
 **双店行键修复复验（`98f780a2b`）。** 同租户快照以来源店铺与订单行号为键，输出保留来源店铺。两家店同号 `NRPL0001-1` 分批交付 A、B，另在独立空数据集同批交付 B、A。只读账号从两次固定版本 Pipeline 下载的六列产物逐字节相同，各有两行：`RPL01-NAE / 49.25 AED` 和 `RPL02-NAE / 79.75 AED`。此前只含 A 的版本仍可按原文件哈希回读。[双店复验证据](evidence/di-02/noon-store-key.json)
 
+### WP2.7 Amazon 经紫鸟月结 Transaction View 来源映射（2026-12-03）
+
+核对版本为业务仓 `UNILUME-AI/unilume@c6684d0`、OpenFoundry `a613bc4c3`。本次追踪 `transaction_view` CSV，从桌面按月取件，到 Core 登记与读取原件，再到 WP2.8 模拟交付。范围限于该报表类型。
+
+| 环节 | 归属和可核对的产物 | 代码入口 |
+| --- | --- | --- |
+| 谁取哪份报表 | 桌面月计划按紫鸟店铺、站点、月份和报表类型建任务。`transaction_view` 使用 Amazon Payments 的 `SELLER_TRANSACTION_DATE_RANGE` CSV。上传使用绑定后的业务店铺 ID；绑定优先取紫鸟店铺与站点组合，兼容旧店铺绑定。 | [月计划](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/desktop/packs/ziniao-bridge/src/monthly-plan.ts#L265) · [店铺绑定](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/desktop/packs/ziniao-bridge/src/plan-stores.ts#L131) · [取件配方](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/desktop/packs/ziniao-bridge/src/amazon-reports.ts#L528) |
+| 谁校验、上传和登记 | 桌面检查交易表头、月份与金额等规则，记录店铺、站点、月份、覆盖区间。先取得临时上传地址并 PUT 原始字节，再以 `uploadId`、字节数和 SHA-256 向 Core 登记，得到持久的 `fileId`。Core 从登录身份确定租户，按公司和业务店铺校验站点。 | [CSV 校验](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/desktop/packs/ziniao-bridge/src/report-check.ts#L153) · [桌面登记](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/desktop/packs/ziniao-bridge/src/report-upload.ts#L155) · [Core 校验与去重](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packages/core/src/report-files/report-files.service.ts#L113) |
+| 如何定位原件 | 已入云的文件在上游数据集 `amazon_report.transaction_view` 产生 append 事务，来源信息保留 `reportFileId`、店铺、站点和月份。可按公司、店铺、月份及报表类型列登记记录，再以 `GET /api/report-files/{fileId}/download?companyId=…` 下载。Core 校验租户和公司级 export/view 权限；只有本机登记时云端读原件返回 404。登记阶段清单的行数占位为 0，不能据此认定无交易。 | [上游事务](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packages/core/src/report-files/report-files.service.ts#L75) · [登记列表](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packages/core/src/report-files/report-files.controller.ts#L236) · [原件下载](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packages/core/src/report-files/report-files.controller.ts#L87) |
+| OpenFoundry 在哪里接手 | WP2.8 夹具把登记、回执及原始 CSV 的 base64 装入一行 NDJSON，按对象键交给 S3 连接器。接收脚本按已提交的原始事务读出，核对店铺、站点、报表类型、月份、覆盖期、长度与哈希，再将原 CSV 提交为单文件快照。本端 Dataset 文件 ID、事务 ID 和上游 `fileId` 分别留存。 | [接收校验](../../tools/smoke/data-integration-wp2-8/amazon/reports.py#L94) · [提交原件](../../tools/smoke/data-integration-wp2-8/amazon/reports.py#L234) · [回读关联](../../tools/smoke/data-integration-wp2-8/amazon/smoke.py#L144) |
+
+| 同店同月再次取件 | 业务仓 Core | OpenFoundry 现有验收 |
+| --- | --- | --- |
+| 同一份原件重投 | 以租户、公司、店铺、报表类型、子类型、月份和 SHA-256 查重；命中则返回已有登记。站点由店铺校验。 | 相同登记、文件 ID 和字节重投，返回首次事务回执，无新增版本。[重投用例](../../tools/smoke/data-integration-wp2-8/amazon/smoke.py#L170) |
+| 字节改变，或同月另有一份文件 | 新哈希可形成另一条登记和另一笔 append。仅凭同月与不同 `fileId` 无法判定哪份修订了哪份。 | 新 `fileId` 可发布独立版本；沿用旧 `fileId` 却更改字节会发生键冲突（既有用例为 409）。目前来源方没有明确的修订标识或被替代文件 ID。交接按独立文件保留同月各份原件及版本，逐份按原事务回读。替代关系标为未知，登记时间和版本顺序仅用于追踪。[登记唯一键](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packages/core/src/report-files/report-files.service.ts#L235) · [发布键](../../tools/smoke/data-integration-wp2-8/amazon/reports.py#L234) |
+| 无数据月份 | 若该次取回的交易 CSV 全部只有表头，桌面走 `/api/report-files/no-data`。Core 校验月份、店铺、站点及适用性，写审计事件；成功后桌面给出 `reported` 回执。 | 仅将已确认无数据写入状态数据集，保留历史报表。失败、跳过、没有文件或仅有检查时间都不足以确认无数据。[桌面分流](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/desktop/packs/ziniao-bridge/src/report-upload.ts#L131) · [Core 事件](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packages/core/src/report-files/report-files.controller.ts#L190) · [状态发布](../../tools/smoke/data-integration-wp2-8/amazon/reports.py#L247) |
+
+**交接缺口。** Core 已有原件下载入口。本轮未定位从该入口按获授权的公司和租户读取登记及原件、再投递至 OpenFoundry 的生产作业。首批交接需约定调用身份、公司及店铺映射和可云端下载的文件范围。真实报表、各站点列布局和跨仓授权仍待实测。此次仅核对固定版本源码及 OpenFoundry 文件契约单测。
+
 **普通上传证据。** [#128](https://github.com/zhusihan-python/OpenFoundry/pull/128) 的候选和 [#129](https://github.com/zhusihan-python/OpenFoundry/pull/129) 的候选分别验证发布与坏行拒绝。`ed1342fbb` 的隔离记录使用同一网关和两个测试租户。用独立只读身份按原事务重新列出文件，再取列表中的下载文件 ID。登记的两个 119 字节下载均与[合成订单原文件](evidence/di-02/orders.jsonl)逐字节相同。在仓库根目录执行 `shasum -a 256 docs/architecture/evidence/di-02/orders.jsonl` 可与 JSON 中的两次哈希对照。各批次的事务和文件 ID 仅在本次运行内关联。
 
 **S3 补验环境。** Chromium 普通向导、RustFS 对象源、真实网关、连接器、数据集服务与 PostgreSQL；两组织身份由本地夹具签发。第一次同步与失败重同步使用同一来源、对象键、同步任务和目标数据集。三个电商来源的真实对账仍等待各自获授权的源批次。
