@@ -103,6 +103,35 @@
 | noon · 合成订单行 | mock 快照进入真实服务，固定版本下载并核对价格和哈希 | 已有跨组织输入拒绝及原租户回读记录 | 第二批不可用或输入被拒时零下游发布 | 缺真实抽取批次及逐行对账。[订单验收](../../tools/smoke/data-integration-wp2-8/noon/README.md) |
 | Amazon 经紫鸟 · 合成月结 CSV 及交付记录 | 真实服务校验长度与哈希，按发布版本回读并核对交易行 | 已有他组织读取数据集、事务、文件的拒绝记录 | 文件长度不符拒绝交付，输入拒绝后最后成功版本可读 | 缺授权 Transaction View 文件、实际列布局及交付记录对账。[月结验收](../../tools/smoke/data-integration-wp2-8/amazon/README.md) |
 
+### WP2.7 领星商品来源映射（2026-12-03）
+
+本轮按源码追踪一个资源 `lingxing_raw.product`。业务仓 `UNILUME-AI/unilume` 核对版本为 `c6684d0bb1bcb09d248e79ec693c2d1b195d4740`，OpenFoundry 为 `6cc683471`。历史专题分支 `codex/wp2-7-commerce-mapping` 的 `5bb48324d` 已登记原业务系统存在取数实现；本次补上具体入口、批次标识和两侧文件的差异。生产部署版本及真实跨仓交付仍待核实。
+
+| 环节 | 代码归属与可观察产物 | 源码依据 |
+| --- | --- | --- |
+| 谁调用领星 | 业务仓的 Temporal 工作流逐资源调用同步活动。商品分支调用 SDK 的 `productList()`，分页读 `/erp/sc/routing/data/local_inventory/productList`。Worker 装配活动；回放开关可将请求切到合成响应。 | [工作流](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packages/sync/src/workflows/lingxing-sync.ts)、[活动](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packages/sync/src/lingxing/sync.ts#L311)、[分页客户端](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packages/lingxing/src/client.ts#L299)、[回放选择](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packages/sync/src/lingxing/replay.ts#L186) |
+| 谁生成批次、谁写文件 | Temporal 提供工作流执行的 `runId`，同一次运行可处理多个资源。商品活动在租户和数据集范围内用它查重，创建自身的快照事务。非空商品行附加 `_as_of`，写入 `datasets/{tenantId}/{rid}/{transactionId}/rows.jsonl`，再提交文件清单与行数。零行则提交空清单。 | [写文件与提交事务](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packages/sync/src/lingxing/sync.ts#L78)、[来源信息与商品行](https://github.com/UNILUME-AI/unilume/blob/c6684d0bb1bcb09d248e79ec693c2d1b195d4740/packages/sync/src/lingxing/sync.ts#L174) |
+| OpenFoundry 从何处接收 | WP2.8 验收脚本生成 UUID 作为 `source_batch`，将合成分页结果整理成四列 NDJSON，写入测试桶的 `products/{batch}.ndjson`。通用 S3 连接器从配置的桶和对象键读取，原始数据集的同步回执给出本端事务 ID。 | [生成测试批次](../../tools/smoke/data-integration-wp2-8/smoke.py#L206)、[写对象与启动同步](../../tools/smoke/data-integration-wp2-8/smoke.py#L148)、[S3 读取实现](../../services/connector-management-service/internal/runtime/s3_snapshot.go) |
+| 如何发布商品快照 | 验收脚本按同步回执取回原始文件，校验来源、行数及 SHA-256，再调用商品数据集的 `outputs:commit`。交付键由本端原始数据集 ID 和 `source_batch` 构成，回执给出商品数据集事务。 | [校验与提交](../../tools/smoke/data-integration-wp2-8/smoke.py#L177)、[四列投影与交付键](../../tools/smoke/data-integration-wp2-8/products.py#L32) |
+
+#### 领星商品快照交接契约（工程提案，待来源维护方确认）
+
+适用范围为 `unilume` 已提交的 `lingxing_raw.product` 快照到 OpenFoundry 商品数据集。下表规定交付责任和验收条件。生产作业、跨租户授权配置与真实批次交付尚待核验。
+
+| 责任方 | 交付内容 | 接收或重试条件 |
+| --- | --- | --- |
+| 业务仓领星同步维护方 | 在上游提交成功后，从对应租户的事务清单交付上游租户 ID、数据集 RID、事务 ID、行数、对象引用及原文件字节的 SHA-256。为接入方授予该租户、该对象的只读访问。现有清单已记对象键和行数，交付清单需补原文件摘要。 | OpenFoundry 通过预先授权的租户映射确定目标租户，核对事务状态、清单归属、实际行数和字节哈希。越权、文件缺失或校验不符时停止发布。 |
+| OpenFoundry 数据与接入组 | 在交付适配环节读取原始 JSONL，按现有商品规则投影为 `id`、`sku`、`product_name`、`cg_price`。保留 SKU 前导零、采购成本的十进制精度及原文件行序，按现有 NDJSON 序列化规则生成发布字节。 | 分别记录原文件与四列产物的行数和 SHA-256。逐行投影，重复商品 ID 或非法字段阻止整批发布。对账按 SKU 核对条数和成本；同 SKU 多行保留，避免用字典覆盖。 |
+| OpenFoundry 数据与接入组 | 从上游清单派生稳定的 `source_batch`，将上游三元组与本端原始数据集、商品数据集、版本及事务回执关联。Temporal `runId` 作为追踪字段。 | 重试沿用首次的目标数据集、本端原始数据集 ID、投影字节和 schema。按现有交付键重投相同请求应返回原事务；同批原文件摘要改变则在投影前拒绝，即使变化仅涉及未投影字段。 |
+
+**批次映射规则。** 依次取上游清单中的租户 ID、数据集 RID、已提交事务 ID 的原始字符串。每项编码为 UTF-8，在字节前写入四字节无符号大端长度，串联三项后计算 SHA-256，以 64 位小写十六进制作为 `source_batch`。保留原始大小写，使用上游持久化标识。记录三元组、批次号与首次接收的原文件摘要，重试据此对照。同一内容来自另一笔上游事务时形成新批次。现有发布键仍为 `lingxing-product:{本端原始数据集ID}:{source_batch}`。[现有发布请求](../../tools/smoke/data-integration-wp2-8/products.py#L86)
+
+映射对照样例：输入三项依次为 `tenant-A`、`dataset-1`、`txn-1`，预期 `source_batch` 为 `29b70111fba9b2290ceb40aedba46d98eaf6226caf03eb90c169b9bac840d628`。该规则用于未来跨仓交付；历史 mock 批次沿用其原标识和回执。
+
+**待确认与验收。** 来源维护方需确认能否按上述租户范围提供已提交清单、摘要和只读文件入口。随后可用合成清单联测正常交付、同批重投、同批改内容拒绝和跨租户拒绝；真实批次对账继续等待获授权的脱敏导出。零行快照沿用当前暂停发布行为，覆盖既有商品版本需产品另行确认。[商品投影与空快照处理](../../tools/smoke/data-integration-wp2-8/products.py#L32)
+
+**合成交接验收。** 从模拟来源维护方交付的已提交清单开始，按固定批次发布，验证同批重投、只修改未投影字段和跨租户拒绝。以两租户版本清单、原事务文件和只读下载为判据。涉及 WP2.8 验收入口及本节记录。
+
 **普通上传证据。** [#128](https://github.com/zhusihan-python/OpenFoundry/pull/128) 的候选和 [#129](https://github.com/zhusihan-python/OpenFoundry/pull/129) 的候选分别验证发布与坏行拒绝。`ed1342fbb` 的隔离记录使用同一网关和两个测试租户。用独立只读身份按原事务重新列出文件，再取列表中的下载文件 ID。登记的两个 119 字节下载均与[合成订单原文件](evidence/di-02/orders.jsonl)逐字节相同。在仓库根目录执行 `shasum -a 256 docs/architecture/evidence/di-02/orders.jsonl` 可与 JSON 中的两次哈希对照。各批次的事务和文件 ID 仅在本次运行内关联。
 
 **S3 补验环境。** Chromium 普通向导、RustFS 对象源、真实网关、连接器、数据集服务与 PostgreSQL；两组织身份由本地夹具签发。第一次同步与失败重同步使用同一来源、对象键、同步任务和目标数据集。三个电商来源的真实对账仍等待各自获授权的源批次。

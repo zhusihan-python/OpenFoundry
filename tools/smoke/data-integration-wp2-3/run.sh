@@ -25,10 +25,11 @@ case "$source_type" in
   noon-preview) orders_script="$here/../data-integration-wp2-8/noon/preview.py"; gateway=1 ;;
   amazon) orders_script="$here/../data-integration-wp2-8/amazon/smoke.py" ;;
   amazon-preview) orders_script="$here/../data-integration-wp2-8/amazon/preview.py"; gateway=1; page_downloads=1 ;;
+  lingxing-manifest) orders_script="$here/../data-integration-wp2-8/manifest_smoke.py" ;;
   lingxing) orders_script="$here/../data-integration-wp2-8/smoke.py" ;;
   postgresql) table_fixture="$here/../data-integration-wp2-5" ;;
   mysql) table_fixture="$here/../data-integration-wp2-4" ;;
-  *) echo "usage: $0 [s3|postgresql|mysql|lingxing|noon|amazon|noon-preview|amazon-preview|lingxing-gateway|noon-gateway|amazon-gateway]" >&2; exit 2 ;;
+  *) echo "usage: $0 [s3|postgresql|mysql|lingxing|lingxing-manifest|noon|amazon|noon-preview|amazon-preview|lingxing-gateway|noon-gateway|amazon-gateway]" >&2; exit 2 ;;
 esac
 if (( gateway )); then
   command -v ego-browser >/dev/null || { echo "$source_type needs ego-browser on PATH" >&2; exit 2; }
