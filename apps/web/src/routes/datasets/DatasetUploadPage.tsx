@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent, FormEvent, ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { createDataset, importExcelWorkbook, uploadData } from '@/lib/api/datasets';
+import { commitNdjsonUpload, createDataset, importExcelWorkbook, uploadData } from '@/lib/api/datasets';
 import { ExcelImportPanel, type ExcelImportPanelState } from '@/lib/components/dataset/ExcelImportPanel';
 import { Glyph } from '@/lib/components/ui/Glyph';
 
@@ -25,7 +25,7 @@ interface SchemaInference {
   warnings: string[];
 }
 
-const ACCEPTED_EXTENSIONS = '.parquet,.csv,.json,.jsonl,.tsv,.xlsx';
+const ACCEPTED_EXTENSIONS = '.parquet,.csv,.json,.jsonl,.ndjson,.tsv,.xlsx';
 const MAX_SAMPLE_BYTES = 256 * 1024;
 
 const FORMAT_OPTIONS: Array<{ value: DatasetFormat; label: string }> = [
@@ -80,6 +80,7 @@ export function DatasetUploadPage() {
   const [excelState, setExcelState] = useState<ExcelImportPanelState>({ busy: false, validatedConfig: null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const pendingUpload = useRef<{ file: File; spec: string; datasetId: string } | null>(null);
   const inferenceRun = useRef(0);
   const navigate = useNavigate();
 
@@ -190,13 +191,26 @@ export function DatasetUploadPage() {
 
     setBusy(true);
     try {
-      const ds = await createDataset({
+      const datasetParams = {
         name: trimmedName,
         description: description.trim() || undefined,
         // Excel imports normalize to NDJSON, so the dataset must be json.
         format: excelFile ? 'json' : format,
         tags: tagsList,
-      });
+      };
+      if (transactionalNdjson) {
+        const spec = JSON.stringify([datasetParams, trimmedPath]);
+        let pending = pendingUpload.current;
+        if (!pending || pending.file !== file || pending.spec !== spec) {
+          const dataset = await createDataset(datasetParams);
+          pending = { file, spec, datasetId: dataset.id };
+          pendingUpload.current = pending;
+        }
+        await commitNdjsonUpload(pending.datasetId, file, trimmedPath);
+        navigate(`/datasets/${pending.datasetId}`);
+        return;
+      }
+      const ds = await createDataset(datasetParams);
       if (excelFile && excelState.validatedConfig) {
         await importExcelWorkbook(ds.id, file, excelState.validatedConfig, { logicalPath: trimmedPath });
       } else {
@@ -211,6 +225,7 @@ export function DatasetUploadPage() {
   }
 
   const excelFile = file !== null && isExcelWorkbook(file);
+  const transactionalNdjson = writeMode === 'transactional' && format === 'json' && /\.(jsonl|ndjson)$/i.test(file?.name ?? '');
   const excelPathOk = /\.(ndjson|jsonl)$/i.test(logicalPath.trim());
   // Excel uploads additionally require a server-validated mapping and no
   // in-flight parsing; other formats keep the original single-file flow.
@@ -353,7 +368,7 @@ export function DatasetUploadPage() {
             </div>
             {writeMode === 'transactional' && (
               <p className="of-text-muted" style={{ margin: 0, fontSize: 12 }}>
-                This upload will still use the current direct dataset endpoint; transactional file URLs are exposed separately for branch-aware flows.
+                {transactionalNdjson ? 'This NDJSON file will be published as a dataset version.' : 'Versioned upload is available for NDJSON (.jsonl or .ndjson) in JSON format. This file uses direct upload.'}
               </p>
             )}
           </section>
@@ -558,7 +573,7 @@ function DatasetFileUpload({
           </span>
           <div>
             <p style={{ margin: 0, color: 'var(--text-strong)', fontWeight: 600 }}>Drop a data file here</p>
-            <p className="of-text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>Parquet, CSV, TSV, JSON, JSONL, or XLSX (.xlsx only)</p>
+            <p className="of-text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>Parquet, CSV, TSV, JSON, JSONL, NDJSON, or XLSX (.xlsx only)</p>
           </div>
           <button type="button" className="of-button" onClick={() => inputRef.current?.click()} disabled={disabled}>
             Choose file
@@ -851,7 +866,7 @@ function stringifySample(value: unknown) {
 function detectFormat(file: File): DatasetFormat {
   const lower = file.name.toLowerCase();
   if (lower.endsWith('.csv') || lower.endsWith('.tsv')) return 'csv';
-  if (lower.endsWith('.json') || lower.endsWith('.jsonl')) return 'json';
+  if (lower.endsWith('.json') || lower.endsWith('.jsonl') || lower.endsWith('.ndjson')) return 'json';
   if (lower.endsWith('.xlsx')) return 'json';
   if (lower.endsWith('.parquet')) return 'parquet';
   if (file.type.includes('json')) return 'json';

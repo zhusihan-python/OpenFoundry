@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import api from './client';
-import { downloadDatasetFile, listDatasetFiles } from './datasets';
+import { commitNdjsonUpload, downloadDatasetFile, listDatasetFiles } from './datasets';
 
 const DATASET = '11111111-1111-1111-1111-111111111111';
 const TRANSACTION = '22222222-2222-2222-2222-222222222222';
@@ -11,6 +11,14 @@ describe('files of a committed version', () => {
   afterEach(() => {
     api.setToken(null);
     vi.unstubAllGlobals();
+  });
+
+  it('requires a committed receipt for the target dataset before finishing an upload', async () => {
+    const file = new File(['{"order_id":"0007"}\n'], 'orders.jsonl');
+    for (const [dataset_id, status] of [[DATASET, 'OPEN'], ['other', 'COMMITTED']]) {
+      stubFetch(new Response(JSON.stringify({ dataset_id, transaction: { id: TRANSACTION, status } })));
+      await expect(commitNdjsonUpload(DATASET, file, file.name)).rejects.toThrow('did not confirm');
+    }
   });
 
   it('asks the listing for the files of that transaction alone', async () => {
