@@ -1,0 +1,131 @@
+{
+  "fixture": "orders.jsonl",
+  "environment": "Local Chromium, gateway, dataset service and PostgreSQL. Identity bootstrap and JWTs supplied by test fixtures.",
+  "transactional_upload": {
+    "revision": "baaafb9d0",
+    "pr": 128,
+    "fixture_bytes": 119,
+    "v1": {
+      "dataset": "3ed33cf2-2d4d-4208-9443-8e4b20535392",
+      "transaction": "3951ce10-0c10-4eeb-a008-e5ca02a57f42",
+      "version": 1,
+      "file": "cc2c54c6-58c2-4730-9457-8cff70709338",
+      "sha256": "675a83cbf3f3b10e1857ffcbe165b75495a17e2b6850d65bdb550e67e7a855c2",
+      "rows": [
+        {
+          "order_id": "0007",
+          "amount_cents": 1255,
+          "batch": "first"
+        },
+        {
+          "order_id": "0011",
+          "amount_cents": 0,
+          "batch": "first"
+        }
+      ]
+    },
+    "empty_receipt_retry": {
+      "dataset": "686155c1-8c27-483a-9149-590ed341f6b1",
+      "transaction": "94a7a3cb-db33-4a4f-b4a6-73955ed694c2",
+      "version": 1,
+      "file": "fdf01ab6-e448-4372-9f0e-0b6d45bdae93",
+      "sha256": "675a83cbf3f3b10e1857ffcbe165b75495a17e2b6850d65bdb550e67e7a855c2",
+      "rows": [
+        {
+          "order_id": "0007",
+          "amount_cents": 1255,
+          "batch": "first"
+        },
+        {
+          "order_id": "0011",
+          "amount_cents": 0,
+          "batch": "first"
+        }
+      ]
+    },
+    "transactionless_versions": []
+  },
+  "invalid_input": {
+    "revision": "865957988",
+    "pr": 129,
+    "line_2": {
+      "warning": "Skipped 1 invalid JSONL line(s).",
+      "path": "/datasets/upload",
+      "posts": [],
+      "attempts": [],
+      "error": "Invalid JSON on line 2."
+    },
+    "line_4601": {
+      "warning": null,
+      "path": "/datasets/upload",
+      "posts": [],
+      "attempts": [],
+      "error": "Invalid JSON on line 4601."
+    },
+    "valid_control_before": {
+      "dataset": "c9f1ba83-6819-4af8-808b-32477cf19bf5",
+      "versions": [
+        [
+          1,
+          "50e6cc36-5fed-4304-87e2-00c4e939dc4f"
+        ]
+      ],
+      "files": 1,
+      "bytes": 119,
+      "sha256": "675a83cbf3f3b10e1857ffcbe165b75495a17e2b6850d65bdb550e67e7a855c2",
+      "file": "586d392b-dfb2-446e-b061-ee969fcf634e"
+    },
+    "valid_control_after": {
+      "dataset": "c9f1ba83-6819-4af8-808b-32477cf19bf5",
+      "versions": [
+        [
+          1,
+          "50e6cc36-5fed-4304-87e2-00c4e939dc4f"
+        ]
+      ],
+      "files": 1,
+      "bytes": 119,
+      "sha256": "675a83cbf3f3b10e1857ffcbe165b75495a17e2b6850d65bdb550e67e7a855c2",
+      "file": "586d392b-dfb2-446e-b061-ee969fcf634e"
+    },
+    "direct_upload": {
+      "route": "/upload",
+      "status": 201
+    }
+  },
+  "tenant_isolation": {
+    "revision": "ed1342fbb",
+    "dataset": "39049234-a1a2-4c0a-9f7f-cff2a84c655e",
+    "reader_A_before": {
+      "version": 1,
+      "transaction": "da22271b-6420-476e-a053-19a524bc22e2",
+      "file": "94aad546-5f4f-4067-b37b-7f102b63fea7",
+      "bytes": 119,
+      "sha256": "675a83cbf3f3b10e1857ffcbe165b75495a17e2b6850d65bdb550e67e7a855c2"
+    },
+    "reader_B": {
+      "versions": {
+        "status": 404,
+        "body": "{\"error\":\"dataset not found\"}\n",
+        "redirect": false
+      },
+      "files": {
+        "status": 404,
+        "body": "{\"error\":\"dataset not found\"}\n",
+        "redirect": false
+      },
+      "download": {
+        "status": 404,
+        "body": "{\"error\":\"dataset not found\"}\n",
+        "redirect": false
+      }
+    },
+    "reader_A_after": {
+      "version": 1,
+      "transaction": "da22271b-6420-476e-a053-19a524bc22e2",
+      "file": "94aad546-5f4f-4067-b37b-7f102b63fea7",
+      "bytes": 119,
+      "sha256": "675a83cbf3f3b10e1857ffcbe165b75495a17e2b6850d65bdb550e67e7a855c2"
+    }
+  }
+}

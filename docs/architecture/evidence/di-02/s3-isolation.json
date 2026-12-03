@@ -1,0 +1,69 @@
+{
+  "dataset": "7025e42d-c3ac-44a2-8e2a-58eb27ff031e",
+  "A_before": {
+    "version": 1,
+    "transaction": "e9641aca-8081-44fc-86de-af2aff7282a7",
+    "file": "63f83c03-5747-48ee-bee5-93a7f73e5c29",
+    "bytes": 119,
+    "sha256": "675a83cbf3f3b10e1857ffcbe165b75495a17e2b6850d65bdb550e67e7a855c2"
+  },
+  "B": {
+    "versions": {
+      "status": 404,
+      "body": "{\"error\":\"dataset not found\"}\n",
+      "redirect": false
+    },
+    "files": {
+      "status": 404,
+      "body": "{\"error\":\"dataset not found\"}\n",
+      "redirect": false
+    },
+    "download": {
+      "status": 404,
+      "body": "{\"error\":\"dataset not found\"}\n",
+      "redirect": false
+    }
+  },
+  "failed_run": {
+    "id": "7f81f7ce-1a0d-409e-a80f-3091ff8ec206",
+    "status": "failed",
+    "error": "invalid NDJSON object in S3 snapshot",
+    "dataset_version_id": null
+  },
+  "A_after": {
+    "version": 1,
+    "transaction": "e9641aca-8081-44fc-86de-af2aff7282a7",
+    "file": "63f83c03-5747-48ee-bee5-93a7f73e5c29",
+    "bytes": 119,
+    "sha256": "675a83cbf3f3b10e1857ffcbe165b75495a17e2b6850d65bdb550e67e7a855c2"
+  },
+  "revision": "ed1342fbb",
+  "source": "777c8263-f772-40c1-8e39-16937ce2004e",
+  "sync": "c8e32bc1-47d5-4ad4-9e42-aa6b91d8c563",
+  "first_run": "f7c2a367-1c3e-4d07-94b7-05d073fa7038",
+  "object_key": "orders/门店 01+daily.ndjson",
+  "rows": [
+    {
+      "order_id": "0007",
+      "amount_cents": 1255,
+      "batch": "first"
+    },
+    {
+      "order_id": "0011",
+      "amount_cents": 0,
+      "batch": "first"
+    }
+  ],
+  "files_before": [
+    [
+      "e9641aca-8081-44fc-86de-af2aff7282a7",
+      "63f83c03-5747-48ee-bee5-93a7f73e5c29"
+    ]
+  ],
+  "files_after": [
+    [
+      "e9641aca-8081-44fc-86de-af2aff7282a7",
+      "63f83c03-5747-48ee-bee5-93a7f73e5c29"
+    ]
+  ]
+}
