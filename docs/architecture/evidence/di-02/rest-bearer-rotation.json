@@ -1,0 +1,138 @@
+{
+  "revision": "eb1564c323ebc206b59a982e3e631ac78f0ce2f5",
+  "fixture": "Local controlled HTTP orders, synthetic WP2.4 rows, local JWT identities",
+  "source": "c557bf75-8139-4978-88b6-c972084b5177",
+  "sync": "024603eb-1a19-4167-a13d-aa032948c036",
+  "dataset": "b643bc4f-8814-44c6-9a61-e62ec6cac14c",
+  "secret_ref": "oauth_token",
+  "observed_requests": {
+    "first": [
+      [
+        "old",
+        200
+      ],
+      [
+        "old",
+        200
+      ]
+    ],
+    "rotated": [
+      [
+        "new",
+        200
+      ],
+      [
+        "new",
+        200
+      ]
+    ],
+    "reject": [
+      [
+        "new",
+        401
+      ]
+    ]
+  },
+  "before": {
+    "v1": {
+      "run": "62681ae9-80fd-4248-a344-34b680dc189e",
+      "transaction": "95b9a3c2-32fb-483e-bf69-1bac4b4c13e2",
+      "file": "47c300c7-c56d-4336-aacf-4abbf52654e6",
+      "bytes": 119,
+      "sha256": "675a83cbf3f3b10e1857ffcbe165b75495a17e2b6850d65bdb550e67e7a855c2"
+    },
+    "v2": {
+      "run": "fdb491aa-4fd7-48b7-91ce-7a703455f86e",
+      "transaction": "7145fd82-f1d7-4991-8ba7-1f7bc3ffbe71",
+      "file": "9b153e45-2592-4427-bdb1-4a214d49f020",
+      "bytes": 119,
+      "sha256": "7a3360dc4ce2eef46b1bf09adafa9f74c8708966eff992bf3ce20a437125bfdd"
+    }
+  },
+  "tenant_b": {
+    "versions": {
+      "status": 404,
+      "error": "dataset not found",
+      "redirect": false
+    },
+    "v1_files": {
+      "status": 404,
+      "error": "dataset not found",
+      "redirect": false
+    },
+    "v1_download": {
+      "status": 404,
+      "error": "dataset not found",
+      "redirect": false
+    },
+    "v2_files": {
+      "status": 404,
+      "error": "dataset not found",
+      "redirect": false
+    },
+    "v2_download": {
+      "status": 404,
+      "error": "dataset not found",
+      "redirect": false
+    }
+  },
+  "failed_run": {
+    "id": "df76a839-d4aa-4521-b76d-27711e31e329",
+    "status": "failed",
+    "error": "rest sync: upstream returned status 401",
+    "dataset_version_id": null
+  },
+  "versions_after": [
+    [
+      1,
+      "95b9a3c2-32fb-483e-bf69-1bac4b4c13e2"
+    ],
+    [
+      2,
+      "7145fd82-f1d7-4991-8ba7-1f7bc3ffbe71"
+    ]
+  ],
+  "files_before": [
+    [
+      "7145fd82-f1d7-4991-8ba7-1f7bc3ffbe71",
+      "9b153e45-2592-4427-bdb1-4a214d49f020"
+    ],
+    [
+      "95b9a3c2-32fb-483e-bf69-1bac4b4c13e2",
+      "47c300c7-c56d-4336-aacf-4abbf52654e6"
+    ]
+  ],
+  "files_after": [
+    [
+      "7145fd82-f1d7-4991-8ba7-1f7bc3ffbe71",
+      "9b153e45-2592-4427-bdb1-4a214d49f020"
+    ],
+    [
+      "95b9a3c2-32fb-483e-bf69-1bac4b4c13e2",
+      "47c300c7-c56d-4336-aacf-4abbf52654e6"
+    ]
+  ],
+  "after": {
+    "v1": {
+      "run": "62681ae9-80fd-4248-a344-34b680dc189e",
+      "transaction": "95b9a3c2-32fb-483e-bf69-1bac4b4c13e2",
+      "file": "47c300c7-c56d-4336-aacf-4abbf52654e6",
+      "bytes": 119,
+      "sha256": "675a83cbf3f3b10e1857ffcbe165b75495a17e2b6850d65bdb550e67e7a855c2"
+    },
+    "v2": {
+      "run": "fdb491aa-4fd7-48b7-91ce-7a703455f86e",
+      "transaction": "7145fd82-f1d7-4991-8ba7-1f7bc3ffbe71",
+      "file": "9b153e45-2592-4427-bdb1-4a214d49f020",
+      "bytes": 119,
+      "sha256": "7a3360dc4ce2eef46b1bf09adafa9f74c8708966eff992bf3ce20a437125bfdd"
+    }
+  },
+  "both_versions_match_original_bytes": true,
+  "source_creation": "REST source API",
+  "fixture_order_change": {
+    "order_id": "0007",
+    "v1_amount_cents": 1255,
+    "v2_amount_cents": 1742
+  }
+}

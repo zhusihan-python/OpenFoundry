@@ -1,0 +1,115 @@
+{
+  "revision": "f30056495ba2eff11d9c65903e4f302cd834d71e",
+  "table": "sales.orders",
+  "fixture": "local Docker, synthetic WP2.4 orders, local JWTs",
+  "source": "f6c97399-0a8b-4a04-8e08-fc3924f8b296",
+  "dataset": "367e09f5-cee0-4a7e-8bb0-754a19fa20f0",
+  "sync": "94b19c01-3341-4148-bd5d-2ac37b66cf37",
+  "reader_permissions": [],
+  "order_update": {
+    "order_id": "0007",
+    "before": 1255,
+    "after": 1742
+  },
+  "before": {
+    "v1": {
+      "run": "39734652-ec78-4f4a-b4af-11705611fe66",
+      "transaction": "038401ce-78f9-4a32-a858-d12db6ed1682",
+      "file": "8d6667e8-c7fc-4884-8790-6b28f766d80f",
+      "bytes": 109,
+      "sha256": "7fe6d673d9eab86ce629109ffb2a93701d36cd84a354ceb9d3eecc01f5a5e119"
+    },
+    "v2": {
+      "run": "50ecebc8-edb2-4f97-b13a-e57db31f75a3",
+      "transaction": "8ba49847-e45f-4d96-8eee-206c9004abf6",
+      "file": "1e68ae43-2278-4c1e-b353-a460e73d51ca",
+      "bytes": 109,
+      "sha256": "8a14d9fd7a050571234210f23cd5cc3108c5f847662252d180d31a5f4fcfc4a4"
+    }
+  },
+  "tenant_b": {
+    "versions": {
+      "status": 404,
+      "error": "dataset not found",
+      "redirect": false
+    },
+    "v1_files": {
+      "status": 404,
+      "error": "dataset not found",
+      "redirect": false
+    },
+    "v1_download": {
+      "status": 404,
+      "error": "dataset not found",
+      "redirect": false
+    },
+    "v2_files": {
+      "status": 404,
+      "error": "dataset not found",
+      "redirect": false
+    },
+    "v2_download": {
+      "status": 404,
+      "error": "dataset not found",
+      "redirect": false
+    }
+  },
+  "source_reader": {
+    "count_before_revoke": 2,
+    "select_after_revoke": "denied"
+  },
+  "failed_run": {
+    "id": "8354894d-dbb5-42d5-96ad-809122fde2dc",
+    "status": "failed",
+    "error": "MySQL source table is unavailable or unreadable",
+    "dataset_version_id": null
+  },
+  "versions_after": [
+    [
+      1,
+      "038401ce-78f9-4a32-a858-d12db6ed1682"
+    ],
+    [
+      2,
+      "8ba49847-e45f-4d96-8eee-206c9004abf6"
+    ]
+  ],
+  "files_before": [
+    [
+      "038401ce-78f9-4a32-a858-d12db6ed1682",
+      "8d6667e8-c7fc-4884-8790-6b28f766d80f"
+    ],
+    [
+      "8ba49847-e45f-4d96-8eee-206c9004abf6",
+      "1e68ae43-2278-4c1e-b353-a460e73d51ca"
+    ]
+  ],
+  "files_after": [
+    [
+      "038401ce-78f9-4a32-a858-d12db6ed1682",
+      "8d6667e8-c7fc-4884-8790-6b28f766d80f"
+    ],
+    [
+      "8ba49847-e45f-4d96-8eee-206c9004abf6",
+      "1e68ae43-2278-4c1e-b353-a460e73d51ca"
+    ]
+  ],
+  "after": {
+    "v1": {
+      "run": "39734652-ec78-4f4a-b4af-11705611fe66",
+      "transaction": "038401ce-78f9-4a32-a858-d12db6ed1682",
+      "file": "8d6667e8-c7fc-4884-8790-6b28f766d80f",
+      "bytes": 109,
+      "sha256": "7fe6d673d9eab86ce629109ffb2a93701d36cd84a354ceb9d3eecc01f5a5e119"
+    },
+    "v2": {
+      "run": "50ecebc8-edb2-4f97-b13a-e57db31f75a3",
+      "transaction": "8ba49847-e45f-4d96-8eee-206c9004abf6",
+      "file": "1e68ae43-2278-4c1e-b353-a460e73d51ca",
+      "bytes": 109,
+      "sha256": "8a14d9fd7a050571234210f23cd5cc3108c5f847662252d180d31a5f4fcfc4a4"
+    }
+  },
+  "source_creation": "ordinary web wizard",
+  "both_versions_match_their_own_original_bytes": true
+}
