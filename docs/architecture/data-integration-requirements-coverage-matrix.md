@@ -36,7 +36,7 @@
 | ID | 需求点（裁剪汇总顺序） | 优先级 | 路线图阶段 | 当前结论 |
 | --- | --- | --- | --- | --- |
 | DI-01 | Core concepts | P0 | 1 | 数据集/构建已验收，定时限于同步链调度；健康检查概念未验收（他组声明待对接）；Views 有元数据接口无 SQL 物化；Iceberg/Media sets 独立后续、Virtual tables/Views 建议后挪，冲突待对齐 |
-| DI-02 | Data Connection | P0 | 1 | 目录/租户/凭据分离与 REST 链已验收；S3/MySQL 源码未接线、PostgreSQL 专用实现未定位（有 JDBC/CDC 线索）、电商三个待盘点；Webhook 调用缺资源租户校验（跨租户授权缺口，优先修复；**已在未提交工作树修复并工程验收**，见 WP2.1 注记）且无自动重试 |
+| DI-02 | Data Connection | P0 | 1 | 普通 NDJSON 事务上传已验发布、坏行拒绝及租户隔离；REST 与三种通用快照源已有发布下载证据，电商三个仍待真实批次对账。见 DI-02 八源盘点。 |
 | DI-03 | Building pipelines ★ | P0 | 1 | 管道=代码已定（d769）；轻量执行链已验收但无聚合/窗口/反连接；管道调度仅源码单测且机制待 T8；非结构化细点（CSV/JSON 推断）为 P2 |
 | DI-04 | Maintaining pipelines | P1 | 1 | 健康检查仅 4 枚举+形态上报，无真实数据求值；「6 类」与官方 5 类映射待定 |
 | DI-05 | Pipeline Builder Expressions ★ | P1 | 1 | 标量签名目录与求值子集并存且不一致；需清单核对，不做官方 338 全量 |
@@ -87,6 +87,27 @@
 **优先级/阶段**：P0 / 阶段 1（规模 L，12-07~12-14，「补齐」；24 细点）。已有基础：连接独立应用、统一连接目录（G-15，d740，他组规划声明）。
 
 **本期范围**：统一连接目录与连接安全；本期连接器=电商三个（Amazon 经紫鸟、noon、领星）+通用**五个**（文件上传、REST、S3、PostgreSQL、MySQL）（产品 11-15 定）。细点裁决：Webhooks（4 页）本期 P1=动作触发后调外部系统的出站通道；Agents/agent worker、Listeners（HTTP/WS/Email）、Exports、OIDC、外部代码直连均后续；Legacy 文档不做。
+
+### 八个来源的验收盘点（2026-12-03）
+
+盘点基线为 `ed1342fbb`。本节对应验收标准 1。表中“脚本覆盖”表示仓内有该断言；“实测”对应已完成的指定批次。S3 隔离与坏行重同步已在盘点基线补跑，其余项目沿用已登记的批次。
+
+| 来源及源端 | 发布、只读下载、行值与哈希 | 租户隔离 | 失败不发布半成品 | 剩余缺口与证据 |
+| --- | --- | --- | --- | --- |
+| 普通文件上传 · 本地 NDJSON | #128 页面显式发布唯一 v1；只读账号按事务下载 119 字节，两行订单与 SHA-256 匹配 | #129 合并后，B 对 A 的版本、事务文件列表、下载均收到 404，A 再读同一文件 | #129 第 2 行与第 4601 行损坏均在创建前拒绝，两个 POST 计数均为零，原 v1 可读 | **普通页 NDJSON 事务模式已验收。** 默认直接上传返回 201；CSV、Excel 的历史验收范围另见下文。[脱敏结果](evidence/di-02/ndjson-upload.json) |
+| REST · 本地可控 HTTP 订单源 | P1 历史验收含分页、事务绑定下载、行值与内容哈希 | P1 有 Source/Sync 和 Dataset 跨租户场景 | P1 有源读取失败、发布失败及原版本保留场景 | 下文保留 P1 的历史结论。若验收更换 Bearer 后的同一来源，将隔离与失败结果关联到该批次。[P1 用例](../../tools/smoke/business-platform-p1/smoke/smoke.py) |
+| S3 · 本地 RustFS | 普通向导在 `2388f7d73` 实测同键覆盖、发布 v2、只读按原事务回读 v1；两版哈希与各自回执一致 | 本轮 B 经同一网关查版本、列事务文件、按文件 ID 下载均为 404 | 本轮破坏第二行后重跑原同步失败，版本和事务文件均仍为一项，A 按原事务回读字节相同 | 普通向导的隔离和坏行保旧已验收。[同批次结果](evidence/di-02/s3-isolation.json) · [WP2.3 用例](../../tools/smoke/data-integration-wp2-3/orders.py) |
+| PostgreSQL · 独立 PostgreSQL 16 源库 | 普通向导在 `2388f7d73` 实测更新一行后 v2 与原 v1 的文件、订单和哈希 | 脚本覆盖源库授权、另一平台租户访问来源及下载 | 脚本覆盖禁用登录、行数或字节超限及源表不可用后保旧 | 正向与脚本负向证据来自不同批次；待归档可关联的负向运行报告。[WP2.5 用例](../../tools/smoke/data-integration-wp2-5/orders.py) |
+| MySQL · 独立 MySQL 8.4 源库 | #125 候选实测普通向导首次发布；合并后 `5d15b772f` 用 API 创建来源，实测更新后 v2、原 v1 逐字节回读及哈希 | 共用表源脚本覆盖跨租户与受限数据库角色 | MySQL 用例含锁定登录、缺主键、表不可用等失败场景 | 可归档负向实跑报告；两次发布验收的来源由 API 创建。[首次发布](https://github.com/zhusihan-python/OpenFoundry/pull/125) · [MySQL 夹具及共用验收入口](../../tools/smoke/data-integration-wp2-4/orders.py) |
+| 领星 · 合成商品批次 | 真实 S3、Dataset、Pipeline 发布并回读 mock 商品，按 SKU、成本和哈希对账 | 其他租户的 schema、固定输入读取被拒 | 分页失败、源删除、同键冲突保留先前发布 | 缺授权真实导出、批次归属与字段对账。[商品验收](../../tools/smoke/data-integration-wp2-8/README.md) |
+| noon · 合成订单行 | mock 快照进入真实服务，固定版本下载并核对价格和哈希 | 已有跨组织输入拒绝及原租户回读记录 | 第二批不可用或输入被拒时零下游发布 | 缺真实抽取批次及逐行对账。[订单验收](../../tools/smoke/data-integration-wp2-8/noon/README.md) |
+| Amazon 经紫鸟 · 合成月结 CSV 及交付记录 | 真实服务校验长度与哈希，按发布版本回读并核对交易行 | 已有他组织读取数据集、事务、文件的拒绝记录 | 文件长度不符拒绝交付，输入拒绝后最后成功版本可读 | 缺授权 Transaction View 文件、实际列布局及交付记录对账。[月结验收](../../tools/smoke/data-integration-wp2-8/amazon/README.md) |
+
+**普通上传证据。** [#128](https://github.com/zhusihan-python/OpenFoundry/pull/128) 的候选和 [#129](https://github.com/zhusihan-python/OpenFoundry/pull/129) 的候选分别验证发布与坏行拒绝。`ed1342fbb` 的隔离记录使用同一网关和两个测试租户。用独立只读身份按原事务重新列出文件，再取列表中的下载文件 ID。登记的两个 119 字节下载均与[合成订单原文件](evidence/di-02/orders.jsonl)逐字节相同。在仓库根目录执行 `shasum -a 256 docs/architecture/evidence/di-02/orders.jsonl` 可与 JSON 中的两次哈希对照。各批次的事务和文件 ID 仅在本次运行内关联。
+
+**S3 补验环境。** Chromium 普通向导、RustFS 对象源、真实网关、连接器、数据集服务与 PostgreSQL；两组织身份由本地夹具签发。第一次同步与失败重同步使用同一来源、对象键、同步任务和目标数据集。三个电商来源的真实对账仍等待各自获授权的源批次。
+
+### 历史基线与分批验收记录
 
 **已有实现与证据**：
 - A：连接目录与租户——Source/Sync/凭据的租户守卫（[handlers.go:212](../../services/connector-management-service/internal/handlers/handlers.go) tenantFromClaims、`:225` canReadSource、`:237` canWriteSource；P1.2/P1 验收链）；凭据加密与平台身份分离（[credentials.go:45](../../services/connector-management-service/internal/domain/credentials.go)；快照授权解析 `handlers.go:2354`）。
