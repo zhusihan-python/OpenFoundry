@@ -193,6 +193,18 @@
 | Core 接受确认后 | `POST /api/report-files/no-data` 返回 HTTP 200、`requirementCode=AMZ-01`。按状态事务 `3ccd9678-293f-41ab-9232-d00feffffbde` 回读，店铺 `5e2f0d8a-6b1c-4e3f-9a7d-2c4b6e8f0a12`、站点 `amazon-us`、月份 `2026-10`、报表类型 `transaction_view` 均匹配，确认码保留为 `AMZ-01`。[既有 smoke 用例](../../tools/smoke/data-integration-wp2-8/amazon/smoke.py#L213) 使用合成确认码 `transaction_view`。 |
 | 状态发布后再次下载 9 月 v1 | 报表数据集仍为 1 个版本、1 个文件。按原事务 `18a4de08-f123-49b1-816f-76db3feb49a3` 取得同一文件 `6c85a85a-29d5-484e-944b-fc8e7eec4084`。前后下载均与合成原件逐字节一致，共 1282 字节，SHA-256 为 `f8aadfc4ef82939a8e544635e0004e216463a7de1c678ea330e522e6478dc508`。 |
 
+#### 同店次月无交易申报因站点错配被拒（2026-12-04）
+
+通过。OpenFoundry `45886b08e`、Core `c6684d0bb`。使用本地 Docker、合成 9 月报表、测试身份及 Core 内存原件桶。对同一 `amazon-us` 店铺，桌面上报函数将 10 月 `transaction_view` 的申报站点改为 `amazon-ca`。
+
+| 环节 | 实测结果 |
+| --- | --- |
+| Core 与桌面回执 | `POST /api/report-files/no-data` 返回 HTTP 400，错误码 `invalid_request`，原因为“站点与店铺不符”。桌面 `reportNoData` 返回 `failed`，备注保留 HTTP 400。 |
+| 接收与状态发布 | 测试驱动将原申报与失败回执一同交付。接收事务 `3d11e019-caa4-4caa-b207-8228bec5ec3e` 留存该信封，发布校验因站点错配拒绝。只读账号在申报前后查询状态数据集，均为 0 个版本、0 个文件，10 月仍待确认。 |
+| 回读 9 月 v1 | 报表仍为 1 个版本、1 个文件。拒绝前后按事务 `72c61d8d-5a3b-4694-91be-f15519668331` 下载，文件 ID 均为 `913373d7-3372-4c8b-a961-81ef67fb85e9`。两次下载均与合成原件逐字节一致，共 1282 字节，SHA-256 为 `f8aadfc4ef82939a8e544635e0004e216463a7de1c678ea330e522e6478dc508`。 |
+
+“待确认”依据只读 API 的查询结果判定。页面文案未验收。
+
 **普通上传证据。** [#128](https://github.com/zhusihan-python/OpenFoundry/pull/128) 的候选和 [#129](https://github.com/zhusihan-python/OpenFoundry/pull/129) 的候选分别验证发布与坏行拒绝。`ed1342fbb` 的隔离记录使用同一网关和两个测试租户。用独立只读身份按原事务重新列出文件，再取列表中的下载文件 ID。登记的两个 119 字节下载均与[合成订单原文件](evidence/di-02/orders.jsonl)逐字节相同。在仓库根目录执行 `shasum -a 256 docs/architecture/evidence/di-02/orders.jsonl` 可与 JSON 中的两次哈希对照。各批次的事务和文件 ID 仅在本次运行内关联。
 
 **S3 补验环境。** Chromium 普通向导、RustFS 对象源、真实网关、连接器、数据集服务与 PostgreSQL；两组织身份由本地夹具签发。第一次同步与失败重同步使用同一来源、对象键、同步任务和目标数据集。三个电商来源的真实对账仍等待各自获授权的源批次。
