@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { commitVersionedUpload, createDataset, importExcelWorkbook, uploadData } from '@/lib/api/datasets';
 import { ExcelImportPanel, type ExcelImportPanelState } from '@/lib/components/dataset/ExcelImportPanel';
+import { validateCsv } from './validateCsv';
 import { validateNdjson } from './validateNdjson';
 import { Glyph } from '@/lib/components/ui/Glyph';
 
@@ -200,7 +201,8 @@ export function DatasetUploadPage() {
         tags: tagsList,
       };
       if (versionedUpload) {
-        if (format === 'json') await validateNdjson(file);
+        if (format === 'csv') await validateCsv(file);
+        else await validateNdjson(file);
         const spec = JSON.stringify([datasetParams, trimmedPath]);
         let pending = pendingUpload.current;
         if (!pending || pending.file !== file || pending.spec !== spec) {
