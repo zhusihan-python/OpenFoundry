@@ -205,6 +205,17 @@
 
 “待确认”依据只读 API 的查询结果判定。页面文案未验收。
 
+#### 站点错配后在同一批次修正重试（2026-12-04）
+
+通过。OpenFoundry `41771334c`、Core `c6684d0bb`。在同一本地 Docker 环境中，对同一店铺的 2026 年 10 月 `transaction_view` 连续调用桌面 `reportNoData`。两次使用同一测试身份和同一组数据集，Core 原件桶使用内存夹具。
+
+| 同批申报 | Core 与桌面回执 | 下游只读 API 回读 |
+| --- | --- | --- |
+| 首次填 `amazon-ca` | Core 返回 HTTP 400「站点与店铺不符」，桌面记为 `failed`。 | 状态数据集为 0 个版本、0 个文件。 |
+| 修正为 `amazon-us` 后重试 | Core 返回 HTTP 200 和 `AMZ-01`，桌面记为 `reported`。 | 状态数据集仅有 1 个版本、1 个文件。按事务 `b5f22f5c-84ba-444a-9b50-5b2505d5dd16` 回读，店铺、站点、月份、报表类型及检查时间均匹配重试请求，确认码与 Core 回执一致。 |
+
+拒绝前、拒绝后及修正成功后，只读账号三次按 9 月报表 v1 原事务 `f2a145a3-fd72-43d4-98c5-8f5b0987b9dc` 下载，文件 ID 均为 `603c802e-bfbe-44f7-a65d-62b756a5ea11`。三次下载均与合成 CSV 逐字节一致，共 1282 字节，SHA-256 为 `f8aadfc4ef82939a8e544635e0004e216463a7de1c678ea330e522e6478dc508`。
+
 **普通上传证据。** [#128](https://github.com/zhusihan-python/OpenFoundry/pull/128) 的候选和 [#129](https://github.com/zhusihan-python/OpenFoundry/pull/129) 的候选分别验证发布与坏行拒绝。`ed1342fbb` 的隔离记录使用同一网关和两个测试租户。用独立只读身份按原事务重新列出文件，再取列表中的下载文件 ID。登记的两个 119 字节下载均与[合成订单原文件](evidence/di-02/orders.jsonl)逐字节相同。在仓库根目录执行 `shasum -a 256 docs/architecture/evidence/di-02/orders.jsonl` 可与 JSON 中的两次哈希对照。各批次的事务和文件 ID 仅在本次运行内关联。
 
 **S3 补验环境。** Chromium 普通向导、RustFS 对象源、真实网关、连接器、数据集服务与 PostgreSQL；两组织身份由本地夹具签发。第一次同步与失败重同步使用同一来源、对象键、同步任务和目标数据集。三个电商来源的真实对账仍等待各自获授权的源批次。
