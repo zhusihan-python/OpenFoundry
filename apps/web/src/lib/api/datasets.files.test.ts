@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import api from './client';
-import { commitNdjsonUpload, downloadDatasetFile, listDatasetFiles } from './datasets';
+import { commitVersionedUpload, downloadDatasetFile, listDatasetFiles } from './datasets';
 
 const DATASET = '11111111-1111-1111-1111-111111111111';
 const TRANSACTION = '22222222-2222-2222-2222-222222222222';
@@ -17,8 +17,25 @@ describe('files of a committed version', () => {
     const file = new File(['{"order_id":"0007"}\n'], 'orders.jsonl');
     for (const [dataset_id, status] of [[DATASET, 'OPEN'], ['other', 'COMMITTED']]) {
       stubFetch(new Response(JSON.stringify({ dataset_id, transaction: { id: TRANSACTION, status } })));
-      await expect(commitNdjsonUpload(DATASET, file, file.name)).rejects.toThrow('did not confirm');
+      await expect(commitVersionedUpload(DATASET, file, file.name, 'json')).rejects.toThrow('did not confirm');
     }
+  });
+
+  it('commits the original CSV bytes including leading zeros and CRLF', async () => {
+    const csv = 'order_id,amount_cents\r\n0007,1255\r\n';
+    const file = new File([csv], 'orders.csv');
+    const fetchMock = stubFetch(new Response(JSON.stringify({
+      dataset_id: DATASET, transaction: { id: TRANSACTION, status: 'COMMITTED' },
+    })));
+
+    await commitVersionedUpload(DATASET, file, file.name, 'csv');
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`/api/v1/datasets/${DATASET}/outputs:commit`);
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      format: 'csv', transaction_type: 'SNAPSHOT',
+      files: [{ logical_path: file.name, content_type: 'text/csv', content_base64: btoa(csv), size_bytes: file.size }],
+    });
   });
 
   it('asks the listing for the files of that transaction alone', async () => {

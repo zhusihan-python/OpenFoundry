@@ -1410,7 +1410,7 @@ export function installDatasetProduct(
 }
 
 /** Publish the original file bytes as a snapshot, replayable after a lost response. */
-export async function commitNdjsonUpload(datasetId: string, file: File, logicalPath: string) {
+export async function commitVersionedUpload(datasetId: string, file: File, logicalPath: string, format: 'csv' | 'json') {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   const sha256 = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -1425,12 +1425,13 @@ export async function commitNdjsonUpload(datasetId: string, file: File, logicalP
       idempotency_key: `web-upload:${datasetId}`,
       branch: 'main',
       transaction_type: 'SNAPSHOT',
-      summary: 'Upload NDJSON file',
-      format: 'json',
+      summary: format === 'csv' ? 'Upload CSV file' : 'Upload NDJSON file',
+      format,
       provenance: { source: 'dataset-upload' },
       files: [{
         logical_path: logicalPath, operation: 'ADD', size_bytes: bytes.length,
-        content_type: 'application/x-ndjson', content_base64: parts.join(''), metadata: { sha256 },
+        content_type: format === 'csv' ? 'text/csv' : 'application/x-ndjson',
+        content_base64: parts.join(''), metadata: { sha256 },
       }],
     },
   );

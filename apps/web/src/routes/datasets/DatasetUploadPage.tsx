@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent, FormEvent, ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { commitNdjsonUpload, createDataset, importExcelWorkbook, uploadData } from '@/lib/api/datasets';
+import { commitVersionedUpload, createDataset, importExcelWorkbook, uploadData } from '@/lib/api/datasets';
 import { ExcelImportPanel, type ExcelImportPanelState } from '@/lib/components/dataset/ExcelImportPanel';
 import { validateNdjson } from './validateNdjson';
 import { Glyph } from '@/lib/components/ui/Glyph';
@@ -199,8 +199,8 @@ export function DatasetUploadPage() {
         format: excelFile ? 'json' : format,
         tags: tagsList,
       };
-      if (transactionalNdjson) {
-        await validateNdjson(file);
+      if (versionedUpload) {
+        if (format === 'json') await validateNdjson(file);
         const spec = JSON.stringify([datasetParams, trimmedPath]);
         let pending = pendingUpload.current;
         if (!pending || pending.file !== file || pending.spec !== spec) {
@@ -208,7 +208,7 @@ export function DatasetUploadPage() {
           pending = { file, spec, datasetId: dataset.id };
           pendingUpload.current = pending;
         }
-        await commitNdjsonUpload(pending.datasetId, file, trimmedPath);
+        await commitVersionedUpload(pending.datasetId, file, trimmedPath, format);
         navigate(`/datasets/${pending.datasetId}`);
         return;
       }
@@ -227,7 +227,10 @@ export function DatasetUploadPage() {
   }
 
   const excelFile = file !== null && isExcelWorkbook(file);
-  const transactionalNdjson = writeMode === 'transactional' && format === 'json' && /\.(jsonl|ndjson)$/i.test(file?.name ?? '');
+  const versionedUpload = writeMode === 'transactional' && (
+    (format === 'csv' && /\.csv$/i.test(file?.name ?? '')) ||
+    (format === 'json' && /\.(jsonl|ndjson)$/i.test(file?.name ?? ''))
+  );
   const excelPathOk = /\.(ndjson|jsonl)$/i.test(logicalPath.trim());
   // Excel uploads additionally require a server-validated mapping and no
   // in-flight parsing; other formats keep the original single-file flow.
@@ -370,7 +373,7 @@ export function DatasetUploadPage() {
             </div>
             {writeMode === 'transactional' && (
               <p className="of-text-muted" style={{ margin: 0, fontSize: 12 }}>
-                {transactionalNdjson ? 'This NDJSON file will be published as a dataset version.' : 'Versioned upload is available for NDJSON (.jsonl or .ndjson) in JSON format. This file uses direct upload.'}
+                {versionedUpload ? `This ${format === 'csv' ? 'CSV' : 'NDJSON'} file will be published as a dataset version.` : 'Versioned upload is available for .csv in CSV format and .jsonl or .ndjson in JSON format. This file uses direct upload.'}
               </p>
             )}
           </section>
