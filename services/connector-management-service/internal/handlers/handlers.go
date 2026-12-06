@@ -291,12 +291,21 @@ func (h *Handlers) GetConnectorCatalog(w http.ResponseWriter, r *http.Request) {
 	catalog := models.BuildGalleryCatalog(models.SnapshotRuntimes{MySQL: h.Config.MySQLSyncEndpoint != "", S3: h.Config.S3SyncEndpoint != "", Postgres: h.Config.PostgresSyncEndpoint != ""})
 	for i := range catalog.Connectors {
 		entry := &catalog.Connectors[i]
-		switch entry.Type {
-		case "gcs", "google_cloud_storage", "azure_blob", "adls", "onelake", "snowflake", "bigquery", "databricks", "kinesis", "iot", "sap":
+		if availabilityRequiresTester(entry.Type) {
 			entry.Available = h.hasConnectionTester(entry.Type)
 		}
 	}
 	writeJSON(w, http.StatusOK, catalog)
+}
+
+func availabilityRequiresTester(typ string) bool {
+	switch typ {
+	case "gcs", "google_cloud_storage", "azure_blob", "adls", "onelake", "snowflake", "bigquery", "databricks", "kinesis", "iot", "sap",
+		"csv", "json", "parquet", "generic":
+		return true
+	default:
+		return false
+	}
 }
 
 // Match the exact registry key and optional interface used by TestConnection.
@@ -393,9 +402,11 @@ func (h *Handlers) connectionEffectiveCapabilities(connection models.Connection,
 		PolicyWarnings:              warnings,
 		FoundryCompute:              models.FoundryCompute{PythonSingleNode: true, PythonSpark: true, PipelineBuilderSingleNode: true, PipelineBuilderSpark: true},
 	}
-	switch connectorTypeKey(connection.ConnectorType) {
-	case "gcs", "google_cloud_storage", "azure_blob", "adls", "onelake", "snowflake", "bigquery", "databricks", "kinesis", "iot", "sap":
+	typ := connectorTypeKey(connection.ConnectorType)
+	if availabilityRequiresTester(typ) {
 		effective.SupportsConnectionTesting = h.hasConnectionTester(connection.ConnectorType)
+	}
+	switch typ {
 	case "rest_api":
 		source, err := models.ParseRESTAPISourceConfig(connection.Config)
 		effective.NativeSnapshotSync = err == nil && source.Sync != nil
