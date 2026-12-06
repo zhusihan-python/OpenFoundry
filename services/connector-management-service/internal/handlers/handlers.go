@@ -407,6 +407,9 @@ func (h *Handlers) connectionEffectiveCapabilities(connection models.Connection,
 		effective.SupportsConnectionTesting = h.hasConnectionTester(connection.ConnectorType)
 	}
 	switch typ {
+	case "mssql", "oracle", "odbc", "jdbc", "excel", "sftp", "open_table_catalog", "salesforce", "graphql", "ldap", "tableau", "power_bi":
+		// Existing sources can be tested independently of gallery availability.
+		effective.SupportsConnectionTesting = h.hasConnectionTester(connection.ConnectorType)
 	case "rest_api":
 		source, err := models.ParseRESTAPISourceConfig(connection.Config)
 		effective.NativeSnapshotSync = err == nil && source.Sync != nil
