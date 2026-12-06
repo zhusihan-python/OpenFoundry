@@ -1,0 +1,190 @@
+{
+  "commit": "382709c754784122c209cbb71860e77eb3eccf5b",
+  "subject": "of.audit.gateway",
+  "nats_version": "2.10.29",
+  "source_id": "ce20f32e-88f3-499d-b5b0-43cda943c8da",
+  "sync_id": "561aa51d-e987-4a63-a4dd-3c1894e31833",
+  "cases": [
+    {
+      "outcome": "succeeded",
+      "run_id": "934714a7-0b52-4938-9aad-8381e5fc510a",
+      "save_request_id": "4e68f6e8-373b-4ef9-b6f3-ddf928074176",
+      "save_event_id": "01a24c60-e709-7d80-af12-3dfd869210cb",
+      "trigger_request_id": "50646297-bd81-489c-a2e1-b3fb372b08a6",
+      "terminal_request_id": "2a844088-b9d3-471f-8d4b-5b2aa733ee1c"
+    },
+    {
+      "outcome": "failed",
+      "run_id": "ae2e397a-8a0b-40dc-94fa-8b7cf0777a0a",
+      "save_request_id": "e9319233-2381-4008-a05c-b5416e314270",
+      "save_event_id": "01a24c60-e751-7a58-8948-58a50057544b",
+      "trigger_request_id": "052e2bf5-4f79-4cf0-a50a-06a26b27720e",
+      "terminal_request_id": "c46d1934-727c-4cb1-9f18-1f422f4687cb"
+    }
+  ],
+  "positive_control": "d9d0bc19-d75f-42fb-8f25-78c4003f463d",
+  "failure": "PostgreSQL source connection failed",
+  "source_auth_failures_during_failed_run": 1,
+  "source_table": "sales.orders",
+  "verified_tls": true,
+  "versions_before": [
+    [
+      1,
+      "7b60c925-c127-4abf-9623-032a73b36b0f"
+    ]
+  ],
+  "versions_after": [
+    [
+      1,
+      "7b60c925-c127-4abf-9623-032a73b36b0f"
+    ]
+  ],
+  "events": [
+    {
+      "id": "01a24c60-e701-7969-83c2-539ded14ac60",
+      "request_id": "d9d0bc19-d75f-42fb-8f25-78c4003f463d",
+      "method": "GET",
+      "path": "/api/v1/data-connection/catalog",
+      "http": 200,
+      "bytes": 605,
+      "sha256": "1de2fa2d72b2ade5640547acc491742ecc71863c5377aeeb1536c969be972b3b",
+      "password_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c60-e705-7eb9-97af-d87d38abe585",
+      "request_id": "3b08a484-b275-456c-ab7f-e9c1805cbd6a",
+      "method": "POST",
+      "path": "/api/v1/data-connection/sources",
+      "http": 201,
+      "bytes": 605,
+      "sha256": "9d3c59f51aa7ca10c1d3afcbc961c87bd003d0828865ad155ef973bf5164620f",
+      "password_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c60-e709-7d80-af12-3dfd869210cb",
+      "request_id": "4e68f6e8-373b-4ef9-b6f3-ddf928074176",
+      "method": "POST",
+      "path": "/api/v1/data-connection/sources/ce20f32e-88f3-499d-b5b0-43cda943c8da/credentials",
+      "http": 200,
+      "bytes": 704,
+      "sha256": "94b80e432112ea975a3458816f0474c7906a4e4b4b19c66d923b11e5b3132dab",
+      "password_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c60-e724-72c3-8cb7-ae3d4aa0b558",
+      "request_id": "cfb7bbda-9d77-4e35-b36b-7955a2e168e8",
+      "method": "POST",
+      "path": "/api/v1/data-connection/syncs",
+      "http": 201,
+      "bytes": 602,
+      "sha256": "13e09482e85a82b7b4f2ebae91b10355fba14a23fc0290389d62051c9e34bb37",
+      "password_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c60-e749-7965-b5f6-a1e71c4fa4d0",
+      "request_id": "50646297-bd81-489c-a2e1-b3fb372b08a6",
+      "method": "POST",
+      "path": "/api/v1/data-connection/syncs/561aa51d-e987-4a63-a4dd-3c1894e31833/run",
+      "http": 202,
+      "bytes": 684,
+      "sha256": "812bd7d980217467ae8e103b0e73e55b2ac93aae6937fdef1ff45293c4f250a9",
+      "password_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c60-e74b-7abd-ab62-11a549069a92",
+      "request_id": "2a844088-b9d3-471f-8d4b-5b2aa733ee1c",
+      "method": "GET",
+      "path": "/api/v1/data-connection/syncs/561aa51d-e987-4a63-a4dd-3c1894e31833/runs/934714a7-0b52-4938-9aad-8381e5fc510a",
+      "http": 200,
+      "bytes": 759,
+      "sha256": "c7738c3ca63568e968a85136856728a06385c94bc8aabaebf5bff070258bedaf",
+      "password_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c60-e74e-7755-a4ed-77bb9a488dff",
+      "request_id": "a4c18ccc-486c-4bb4-a1f6-1f195fe5d6d5",
+      "method": "GET",
+      "path": "/api/v1/datasets/370c1c99-3ca8-48ae-a773-d2bb76c472d8/versions",
+      "http": 200,
+      "bytes": 667,
+      "sha256": "f234c0885f18f783d5ddafcdb09d5d9c9284937f3e1074012873402f6ba75f7c",
+      "password_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c60-e751-7a58-8948-58a50057544b",
+      "request_id": "e9319233-2381-4008-a05c-b5416e314270",
+      "method": "POST",
+      "path": "/api/v1/data-connection/sources/ce20f32e-88f3-499d-b5b0-43cda943c8da/credentials",
+      "http": 200,
+      "bytes": 704,
+      "sha256": "0ca82484758c889da6392a1f17b2e33dbda479c0b1af786bc58565f21137897e",
+      "password_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c60-e770-72ef-b79d-5aeaca17b318",
+      "request_id": "052e2bf5-4f79-4cf0-a50a-06a26b27720e",
+      "method": "POST",
+      "path": "/api/v1/data-connection/syncs/561aa51d-e987-4a63-a4dd-3c1894e31833/run",
+      "http": 202,
+      "bytes": 684,
+      "sha256": "63765736e74757b455f3a00c0a18e34e988560aa36c41966686b4ef7c2489822",
+      "password_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c60-e772-7552-9877-0d7437156900",
+      "request_id": "c46d1934-727c-4cb1-9f18-1f422f4687cb",
+      "method": "GET",
+      "path": "/api/v1/data-connection/syncs/561aa51d-e987-4a63-a4dd-3c1894e31833/runs/ae2e397a-8a0b-40dc-94fa-8b7cf0777a0a",
+      "http": 200,
+      "bytes": 759,
+      "sha256": "0794da7d4ad6d0e48bb3288a87ca42a7c5a6ed65670be9aba1db29a6b6a563ee",
+      "password_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c60-e773-7c92-9440-2cfbfb9c2865",
+      "request_id": "42dc2434-b174-470d-bcdb-3434f18ebbb1",
+      "method": "GET",
+      "path": "/api/v1/datasets/370c1c99-3ca8-48ae-a773-d2bb76c472d8/versions",
+      "http": 200,
+      "bytes": 667,
+      "sha256": "c76a8a68e2b96ec76f7a328cd86c7a1c3bb2746ac939af4ab3f1d26f570c6556",
+      "password_matches": [
+        0,
+        0
+      ]
+    }
+  ],
+  "total_event_bytes": 7440,
+  "valid_password_matches": 0,
+  "invalid_password_matches": 0
+}
