@@ -1,0 +1,256 @@
+{
+  "commit": "567e59d55ee4b13b3d8a8ff2b4daaf5522584983",
+  "subject": "of.audit.gateway",
+  "nats_version": "2.10.29",
+  "source_id": "e12fb4ae-3a7c-471a-843c-4f55592a417a",
+  "sync_id": "a312e59f-b168-4a66-a841-5af494bffea2",
+  "cases": [
+    {
+      "outcome": "succeeded",
+      "run_id": "bdd8344f-389f-40b6-be29-e0005481017f",
+      "save_request_id": "01a24c12-a3c3-727f-b927-7faed4e9bc9a",
+      "save_event_id": "01a24c12-a3c7-7814-a2e5-65f002daa71c",
+      "trigger_request_id": "f2a00ac0-2db8-4a5a-a01c-c65801bb3a2f",
+      "terminal_request_id": "f1a731ee-e6c7-4833-82b4-afa75c140b34"
+    },
+    {
+      "outcome": "failed",
+      "run_id": "635a4b20-acd5-49f3-a5ae-8e8a2993980c",
+      "save_request_id": "391f940b-975a-4ae1-b959-f654b42411f6",
+      "save_event_id": "01a24c12-a530-74cf-a686-364c4133b16d",
+      "trigger_request_id": "6dd499dc-e655-4e8c-bbdf-1ee7b3b0f6fe",
+      "terminal_request_id": "667fe527-65dd-49b5-8d47-d2e041e4ef31"
+    }
+  ],
+  "positive_control": "1706d56e-3abc-4a04-8943-54a2a29910f3",
+  "failure": "S3 GetObject returned HTTP 403",
+  "direct_object_http": [
+    200,
+    403
+  ],
+  "versions_before": [
+    [
+      1,
+      "eba74c02-a634-4b38-97d4-8fef9d5395a5"
+    ]
+  ],
+  "versions_after": [
+    [
+      1,
+      "eba74c02-a634-4b38-97d4-8fef9d5395a5"
+    ]
+  ],
+  "events": [
+    {
+      "id": "01a24c12-a05b-72a3-8df0-dc661222886f",
+      "request_id": "1706d56e-3abc-4a04-8943-54a2a29910f3",
+      "method": "GET",
+      "path": "/api/v1/data-connection/catalog",
+      "http": 200,
+      "bytes": 605,
+      "sha256": "33cf2445fdcce21ea35eb67b5063ea2905a0896abd7e6b9d5faa0d206cddb9ad",
+      "key_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c12-a335-77e8-802a-2a3ff71db42e",
+      "request_id": "01a24c12-a32b-728a-a8de-04272fe87eff",
+      "method": "GET",
+      "path": "/api/v1/data-connection/catalog",
+      "http": 200,
+      "bytes": 738,
+      "sha256": "22c94c752eed0b4093414a74b2906ef382c365b442acdc2903fdc3b346f33629",
+      "key_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c12-a3bf-7eac-b870-04dcdaf95d19",
+      "request_id": "01a24c12-a3ba-77bb-b81f-e33a07d22710",
+      "method": "POST",
+      "path": "/api/v1/data-connection/sources",
+      "http": 201,
+      "bytes": 739,
+      "sha256": "17b2812163779d3a9afe58e84b139b2a34453db9768d900cf2d37f776b13acf8",
+      "key_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c12-a3c7-7814-a2e5-65f002daa71c",
+      "request_id": "01a24c12-a3c3-727f-b927-7faed4e9bc9a",
+      "method": "POST",
+      "path": "/api/v1/data-connection/sources/e12fb4ae-3a7c-471a-843c-4f55592a417a/credentials",
+      "http": 200,
+      "bytes": 837,
+      "sha256": "d3e3d2e41e6cf8aaff20bd825c64e4222bf203b1bac5b395ef34690bd375d17e",
+      "key_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c12-a454-753d-9ce8-6596a493ae0b",
+      "request_id": "01a24c12-a452-79bd-a0b8-e7083152fdc7",
+      "method": "GET",
+      "path": "/api/v1/data-connection/catalog",
+      "http": 200,
+      "bytes": 738,
+      "sha256": "a19a4ddb6715126be66e1f20ca5579ff775ece78f278226c2e1df27a2862c81a",
+      "key_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c12-a454-7be5-acba-cf6539b4e26d",
+      "request_id": "01a24c12-a452-788d-ad2f-7f5a8759c521",
+      "method": "GET",
+      "path": "/api/v1/data-connection/sources/e12fb4ae-3a7c-471a-843c-4f55592a417a",
+      "http": 200,
+      "bytes": 812,
+      "sha256": "e29142bec4926166bb37cff18b044e18d3fac25c361ddcbb9c121cf83ed8fdaf",
+      "key_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c12-a457-7d01-886e-6682a64bef5f",
+      "request_id": "01a24c12-a456-74f9-ad14-f57e11f77103",
+      "method": "GET",
+      "path": "/api/v1/data-connection/sources/e12fb4ae-3a7c-471a-843c-4f55592a417a",
+      "http": 200,
+      "bytes": 812,
+      "sha256": "8c5e47429fffd2c6679849b6f20299eec5c2f18346282c45fd74411135120fcf",
+      "key_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c12-a459-74bf-9e89-e47473c7dd7e",
+      "request_id": "01a24c12-a458-7053-a303-2bbe9eb12fce",
+      "method": "GET",
+      "path": "/api/v1/data-connection/sources/e12fb4ae-3a7c-471a-843c-4f55592a417a/capabilities",
+      "http": 200,
+      "bytes": 837,
+      "sha256": "2d25a295d098a418f62f89e1b875ed5bb8b7bf6edde4938e686cffee6e64288f",
+      "key_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c12-a4fa-7cbe-b8b4-5ee1d62216df",
+      "request_id": "3ca8e2db-79d6-4d3e-8ebc-a45ee362afde",
+      "method": "POST",
+      "path": "/api/v1/data-connection/syncs",
+      "http": 201,
+      "bytes": 601,
+      "sha256": "84f9ad3d20c0fa0bab0918755c895442b0a36714c2151e221edd0b8cbffc7d17",
+      "key_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c12-a513-75a7-aa3b-8ba32e4d5079",
+      "request_id": "f2a00ac0-2db8-4a5a-a01c-c65801bb3a2f",
+      "method": "POST",
+      "path": "/api/v1/data-connection/syncs/a312e59f-b168-4a66-a841-5af494bffea2/run",
+      "http": 202,
+      "bytes": 684,
+      "sha256": "cfd3ff07fffe2cb09c556bffd8c76bd9d84320347a942c206468a0a6131dadc3",
+      "key_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c12-a515-72b2-ad3d-2060f007681e",
+      "request_id": "f1a731ee-e6c7-4833-82b4-afa75c140b34",
+      "method": "GET",
+      "path": "/api/v1/data-connection/syncs/a312e59f-b168-4a66-a841-5af494bffea2/runs/bdd8344f-389f-40b6-be29-e0005481017f",
+      "http": 200,
+      "bytes": 759,
+      "sha256": "cdd89eec8f0c0f8b7f6d7bfb3aecf28123e3caf1c3551545e2fc13f21b31f674",
+      "key_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c12-a518-732e-ae43-35f23666af7e",
+      "request_id": "8d5e93be-effb-4782-b6d9-e84fb4e47c54",
+      "method": "GET",
+      "path": "/api/v1/datasets/8b7d4903-7fec-407a-8a38-b07f817cba5b/versions",
+      "http": 200,
+      "bytes": 667,
+      "sha256": "70fd22a66bbc7810bc4ced1738661bd13d49eaa7dc3f71f66ac93fd5808322ad",
+      "key_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c12-a530-74cf-a686-364c4133b16d",
+      "request_id": "391f940b-975a-4ae1-b959-f654b42411f6",
+      "method": "POST",
+      "path": "/api/v1/data-connection/sources/e12fb4ae-3a7c-471a-843c-4f55592a417a/credentials",
+      "http": 200,
+      "bytes": 704,
+      "sha256": "94548bba22c5a2f570d1fab01722856aa7e142577be1dbe07cd4c88e0dd5e588",
+      "key_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c12-a536-7135-a4a1-259df09dfecd",
+      "request_id": "6dd499dc-e655-4e8c-bbdf-1ee7b3b0f6fe",
+      "method": "POST",
+      "path": "/api/v1/data-connection/syncs/a312e59f-b168-4a66-a841-5af494bffea2/run",
+      "http": 202,
+      "bytes": 683,
+      "sha256": "ec31cb4f130b13d938002027bc6d073ababd3bcd530fd43c0c13f4733e3eb065",
+      "key_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c12-a537-75ed-8259-88fb976d71ff",
+      "request_id": "667fe527-65dd-49b5-8d47-d2e041e4ef31",
+      "method": "GET",
+      "path": "/api/v1/data-connection/syncs/a312e59f-b168-4a66-a841-5af494bffea2/runs/635a4b20-acd5-49f3-a5ae-8e8a2993980c",
+      "http": 200,
+      "bytes": 758,
+      "sha256": "1b553f6cc955c364ca4edaa9e1aca1f935f143b39a40c554d51633d9336a2a69",
+      "key_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c12-a539-7408-8615-0b5d7fcd1270",
+      "request_id": "81789973-e781-4f1a-aa96-543bed728cb5",
+      "method": "GET",
+      "path": "/api/v1/datasets/8b7d4903-7fec-407a-8a38-b07f817cba5b/versions",
+      "http": 200,
+      "bytes": 667,
+      "sha256": "10c75285aacf1e4de4cb98d41f744c70ab254222544eb0faa1f4d187971a1bb4",
+      "key_matches": [
+        0,
+        0
+      ]
+    }
+  ],
+  "total_event_bytes": 11641,
+  "valid_key_matches": 0,
+  "invalid_key_matches": 0
+}
