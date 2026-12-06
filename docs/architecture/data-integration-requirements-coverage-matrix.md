@@ -128,6 +128,10 @@
 
 网关归因复核使用同一批次的启动参数和日志计数。成功与失败请求均经真实网关，验收时间窗内 Docker stdout/stderr 为 0 行、0 字节。网关的进程日志使用 stdout。API 请求经审计中间件处理，只有配置 NATS 发布器时才尝试向 `of.audit.gateway` 发布事件。发布器为空时，中间件在下游返回后直接结束；启动及代理异常的进程日志不提供逐请求样本。本次夹具未传入 `OF_NATS_URL` 或挂载网关配置，默认 `nats_url` 为空。结论为**当前部署未产生逐请求日志，网关日志脱敏未验证**。未改变部署配置或重复执行同步，启用 NATS 的环境仍需用实际事件验证。[配置默认值](../../services/edge-gateway-service/internal/config/config.go) · [发布器初始化](../../services/edge-gateway-service/internal/server/server.go) · [逐请求审计实现](../../services/edge-gateway-service/internal/middleware/audit.go) · [进程日志出口](../../libs/observability/logging.go)
 
+**MySQL 凭据专项复核补验（启用 NATS，实测基线 `698e30627`）。** 本地网关连接 NATS JetStream 2.10.29。在保存一次性测试密码前订阅 `of.audit.gateway`，先用目录请求确认能收到对应事件。使用已保存的凭据同步成功，随后锁定同一 MySQL 读取账号，确认直接读取被拒，再次同步因连接失败而结束。两次触发均返回 HTTP 202；通过各自运行 ID 回读终态，并分别按请求 ID 匹配触发与回读的网关事件。
+
+采集窗口内共检查 17 条完整事件 JSON，合计 12,273 字节，包含保存凭据的请求。逐条检查均未发现一次性 MySQL 明文密码。本结论仅覆盖本次本地部署、主题与采集窗口。归档的[脱敏事件索引](evidence/di-02/mysql-nats-gateway-audit.json)保留请求与事件的关联、字节数和摘要，不含原始消息或凭据。
+
 ### MySQL 订单作为 Pipeline 固定版本输入 {#mysql-pipeline-pin}
 
 **跨租户输入拒绝（WP2.4，实测基线 `eba829261`）。** A、B 分别从本地 MySQL 8.4 的两张订单表同步合成数据并发布 v1。B 的 Pipeline 先用本租户的 v1 构建成功（运行 `7e53e769-6ab5-493e-8e75-dd43aa1c3c77`），随后仅将输入切换到 A 的数据集、`main`、v1 和对应的已提交事务。配置保存返回 HTTP 200。运行 `f9ff7d8b-253e-4432-b797-2b31f500058b` 在输入节点报 `batched_dataset_404: dataset not found`，投影和输出节点均被取消。
