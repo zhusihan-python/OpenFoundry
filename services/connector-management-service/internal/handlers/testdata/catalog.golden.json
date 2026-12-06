@@ -224,7 +224,7 @@
         "foundry",
         "agent"
       ],
-      "available": true
+      "available": false
     },
     {
       "type": "csv",
@@ -237,7 +237,7 @@
         "foundry",
         "agent"
       ],
-      "available": true
+      "available": false
     },
     {
       "type": "json",
@@ -250,7 +250,7 @@
         "foundry",
         "agent"
       ],
-      "available": true
+      "available": false
     },
     {
       "type": "excel",
@@ -289,7 +289,7 @@
         "foundry",
         "agent"
       ],
-      "available": true
+      "available": false
     },
     {
       "type": "open_table_catalog",
