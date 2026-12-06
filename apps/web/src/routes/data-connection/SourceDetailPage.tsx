@@ -42,6 +42,7 @@ const REGISTERED_TESTER_TYPES = new Set([
   'snowflake', 'bigquery', 'databricks', 'kinesis', 'iot', 'sap',
   'mssql', 'oracle', 'odbc', 'jdbc', 'excel', 'sftp', 'open_table_catalog',
   'salesforce', 'graphql', 'ldap', 'tableau', 'power_bi',
+  'csv', 'json', 'parquet', 'generic',
 ]);
 
 const MEDIA_SYNC_CONNECTORS = new Set(['s3', 'onelake', 'abfs']);
