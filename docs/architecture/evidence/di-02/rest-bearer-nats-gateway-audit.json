@@ -1,0 +1,197 @@
+{
+  "commit": "9bc8ab92f162f5d49d6fde3d7db05c19f5a13c13",
+  "subject": "of.audit.gateway",
+  "nats_version": "2.10.29",
+  "source_id": "e4c795a9-c25c-45e2-86a4-84d993fb63ff",
+  "sync_id": "f2e95e65-f4aa-4ba0-9fae-a098da0a6652",
+  "cases": [
+    {
+      "outcome": "succeeded",
+      "run_id": "2e304f3f-df35-436c-86ff-aa5c4e54bdc1",
+      "save_request_id": "9705c248-db6b-45ec-8157-90bfa099e04d",
+      "save_event_id": "01a24c27-3493-796b-83ae-9f275106d33f",
+      "trigger_request_id": "80065b63-8467-4e36-b0be-5267158c97f9",
+      "terminal_request_id": "63532356-f985-4923-ae54-ad70a7674f90"
+    },
+    {
+      "outcome": "failed",
+      "run_id": "75c6221b-91e4-44c6-9dfe-9be8c263a468",
+      "save_request_id": "f4f164cd-c6ce-422d-8557-812806579b45",
+      "save_event_id": "01a24c27-34d3-761f-bbfe-93aaae353d70",
+      "trigger_request_id": "f973e923-c435-41fc-be18-dd166cd341e0",
+      "terminal_request_id": "85a7e29d-0edc-47a4-ba43-8ee27a215e2b"
+    }
+  ],
+  "positive_control": "37dac3ba-d0e5-4b8f-843d-20c7fee50f87",
+  "failure": "rest sync: upstream returned status 401",
+  "target_http": {
+    "valid": [
+      200,
+      200
+    ],
+    "invalid": [
+      401
+    ]
+  },
+  "secret_ref": "oauth_token",
+  "versions_before": [
+    [
+      1,
+      "d28f3cbe-1f68-4f28-83a8-0c11bad92662"
+    ]
+  ],
+  "versions_after": [
+    [
+      1,
+      "d28f3cbe-1f68-4f28-83a8-0c11bad92662"
+    ]
+  ],
+  "events": [
+    {
+      "id": "01a24c27-3406-728e-90f6-eafeb5d581aa",
+      "request_id": "37dac3ba-d0e5-4b8f-843d-20c7fee50f87",
+      "method": "GET",
+      "path": "/api/v1/data-connection/catalog",
+      "http": 200,
+      "bytes": 605,
+      "sha256": "cadee7d62bf09f60bcb752d7e5a96f27484b400a637527d6df1a1df6833e84c8",
+      "token_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c27-348e-7147-aa6d-4ee4dda0e25b",
+      "request_id": "54bd89a6-594d-40c3-ad95-321bf0961321",
+      "method": "POST",
+      "path": "/api/v1/data-connection/sources",
+      "http": 201,
+      "bytes": 606,
+      "sha256": "e0f70e6b8b71f5126b677633aaaa3e2791613abfaf931740b190c5b435d3c720",
+      "token_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c27-3493-796b-83ae-9f275106d33f",
+      "request_id": "9705c248-db6b-45ec-8157-90bfa099e04d",
+      "method": "POST",
+      "path": "/api/v1/data-connection/sources/e4c795a9-c25c-45e2-86a4-84d993fb63ff/credentials",
+      "http": 200,
+      "bytes": 704,
+      "sha256": "d32e6079f4cea3576cf0e21dd1fe67608fb8e90ca39bef41ee797c44f8ad4b39",
+      "token_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c27-34ac-7060-ba56-e66addf07b73",
+      "request_id": "336ab64a-ba65-4389-b725-5a18cde168b5",
+      "method": "POST",
+      "path": "/api/v1/data-connection/syncs",
+      "http": 201,
+      "bytes": 602,
+      "sha256": "c87c72a1c48f10d9947be018b3b7746355c07b81ff85bcf82fd1302702ab9b99",
+      "token_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c27-34cb-7c99-a4ef-bcdfa13afad5",
+      "request_id": "80065b63-8467-4e36-b0be-5267158c97f9",
+      "method": "POST",
+      "path": "/api/v1/data-connection/syncs/f2e95e65-f4aa-4ba0-9fae-a098da0a6652/run",
+      "http": 202,
+      "bytes": 684,
+      "sha256": "49231e87ee0280c53afc8fbea4096458c5dd16aa7634d0c369afdb7168590491",
+      "token_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c27-34ce-7501-acb5-66a34465ca45",
+      "request_id": "63532356-f985-4923-ae54-ad70a7674f90",
+      "method": "GET",
+      "path": "/api/v1/data-connection/syncs/f2e95e65-f4aa-4ba0-9fae-a098da0a6652/runs/2e304f3f-df35-436c-86ff-aa5c4e54bdc1",
+      "http": 200,
+      "bytes": 759,
+      "sha256": "d5b318712aedb31b29442e9b0650193744d6af7439748b776fd2b09c9667e74e",
+      "token_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c27-34d0-7d50-bdff-4c9949b8a948",
+      "request_id": "c2858513-c3b6-4688-88b9-2a49156a6299",
+      "method": "GET",
+      "path": "/api/v1/datasets/0cc3e845-0e40-45bd-9fd5-4fdda21674b2/versions",
+      "http": 200,
+      "bytes": 667,
+      "sha256": "40614000152de91aeea5a5e0ce339238f813840827975b24d86678ed58a224fe",
+      "token_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c27-34d3-761f-bbfe-93aaae353d70",
+      "request_id": "f4f164cd-c6ce-422d-8557-812806579b45",
+      "method": "POST",
+      "path": "/api/v1/data-connection/sources/e4c795a9-c25c-45e2-86a4-84d993fb63ff/credentials",
+      "http": 200,
+      "bytes": 704,
+      "sha256": "5937ea0917c0806ff86abaffd93f657b22752f21ddd393cf5ae2921ef3d30958",
+      "token_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c27-34db-79b8-9340-ba6e8c502cfe",
+      "request_id": "f973e923-c435-41fc-be18-dd166cd341e0",
+      "method": "POST",
+      "path": "/api/v1/data-connection/syncs/f2e95e65-f4aa-4ba0-9fae-a098da0a6652/run",
+      "http": 202,
+      "bytes": 684,
+      "sha256": "d211c57db0d6758e6a375020ec546d56182da9f34bc4d7dcc3f09d73c756089c",
+      "token_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c27-34dd-77da-ab54-227e5b235b93",
+      "request_id": "85a7e29d-0edc-47a4-ba43-8ee27a215e2b",
+      "method": "GET",
+      "path": "/api/v1/data-connection/syncs/f2e95e65-f4aa-4ba0-9fae-a098da0a6652/runs/75c6221b-91e4-44c6-9dfe-9be8c263a468",
+      "http": 200,
+      "bytes": 759,
+      "sha256": "0708d4efe4ad242a826433a35c2cc389b35af56a5f942c62d7a0ecbeac2318d5",
+      "token_matches": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "01a24c27-34df-742f-af87-5970fa7759c6",
+      "request_id": "b76851a6-5729-406a-b82a-49a8b1acdd31",
+      "method": "GET",
+      "path": "/api/v1/datasets/0cc3e845-0e40-45bd-9fd5-4fdda21674b2/versions",
+      "http": 200,
+      "bytes": 667,
+      "sha256": "e0c0ddba9d5f6d319477684ac45e15abe2830e149e0751686bfb6066b699ac85",
+      "token_matches": [
+        0,
+        0
+      ]
+    }
+  ],
+  "total_event_bytes": 7441,
+  "valid_token_matches": 0,
+  "invalid_token_matches": 0
+}
