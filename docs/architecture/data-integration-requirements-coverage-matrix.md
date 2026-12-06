@@ -98,10 +98,21 @@
 | REST · 本地 HTTP 订单源 | 同一来源和同步任务先用原 Bearer 发布 v1，更换已保存的凭据后发布 v2；源端逐请求核对凭据，两版各含两行订单 | B 经网关查版本、分别列出两笔事务的文件、按两个已知文件 ID 下载，五次均为 404 | 目标拒绝当前凭据后，同步失败；仍为两个版本、两个事务文件，A 只读账号按两笔原事务回读，文件 ID、字节和 SHA-256 各自一致 | `eb1564c32` 同批次通过。固定 v1 的下游构建见[REST 订单联调](#rest-pipeline-pin)。[脱敏结果](evidence/di-02/rest-bearer-rotation.json) · [P1 用例](../../tools/smoke/business-platform-p1/smoke/smoke.py) |
 | S3 · 本地 RustFS | 普通向导在 `2388f7d73` 实测同键覆盖、发布 v2、只读按原事务回读 v1；两版哈希与各自回执一致 | 本轮 B 经同一网关查版本、列事务文件、按文件 ID 下载均为 404 | 本轮破坏第二行后重跑原同步失败，版本和事务文件均仍为一项，A 按原事务回读字节相同 | 普通向导的隔离和坏行保旧已验收。下游构建见[Pipeline 固定版本输入验收](#s3-pipeline-tenant)。[同批次结果](evidence/di-02/s3-isolation.json) · [WP2.3 用例](../../tools/smoke/data-integration-wp2-3/orders.py) |
 | PostgreSQL · 独立 PostgreSQL 16 源库 | 普通向导在 `2388f7d73` 实测更新一行后 v2 与原 v1 的文件、订单和哈希 | 在 `f30056495` 的同一批次，B 经网关查询 A 的版本、事务文件及下载均为 404，无重定向 | 撤销测试源账号对 `sales.orders` 的 SELECT 后直接读表被拒；原同步失败，无新版本和事务文件。A 按原事务回读的文件 ID、109 字节与 SHA-256 均一致 | Chromium 普通向导、独立 PG16 源库、真实连接器和网关，租户身份由本地夹具签发。下游构建见[Pipeline 固定版本输入验收](#postgresql-pipeline-pin)。[同批次结果](evidence/di-02/postgresql-isolation.json) · [WP2.5 用例](../../tools/smoke/data-integration-wp2-5/orders.py) |
-| MySQL · 独立 MySQL 8.4 源库 | 普通向导注册 sales.orders 后，同一同步任务发布 v1；订单 0007 的金额由 1255 改为 1742 后发布 v2 | B 经网关查版本、分别列两笔事务的文件、下载两个已知文件，五次均为 404 | 撤销源账号 SELECT 后同步失败，仍为两个版本、两个事务文件；A 的只读账号按两笔原事务逐一复核文件 ID、字节和 SHA-256，均与各自首次下载一致 | 在 `f30056495` 同批次验收通过。[脱敏结果](evidence/di-02/mysql-isolation.json) · [MySQL 夹具](../../tools/smoke/data-integration-wp2-4/orders.py) |
+| MySQL · 独立 MySQL 8.4 源库 | 普通向导注册 sales.orders 后，同一同步任务发布 v1；订单 0007 的金额由 1255 改为 1742 后发布 v2 | B 经网关查版本、分别列两笔事务的文件、下载两个已知文件，五次均为 404 | 撤销源账号 SELECT 后同步失败，仍为两个版本、两个事务文件；A 的只读账号按两笔原事务逐一复核文件 ID、字节和 SHA-256，均与各自首次下载一致 | 在 `f30056495` 同批次验收通过。下游构建见[Pipeline 固定版本输入验收](#mysql-pipeline-pin)。[脱敏结果](evidence/di-02/mysql-isolation.json) · [MySQL 夹具](../../tools/smoke/data-integration-wp2-4/orders.py) |
 | 领星 · 合成商品批次 | 真实 S3、Dataset、Pipeline 发布并回读 mock 商品，按 SKU、成本和哈希对账 | 其他租户的 schema、固定输入读取被拒 | 分页失败、源删除、同键冲突保留先前发布 | 缺授权真实导出、批次归属与字段对账。[商品验收](../../tools/smoke/data-integration-wp2-8/README.md) |
 | noon · 合成订单行 | mock 快照进入真实服务，固定版本下载并核对价格和哈希 | 已有跨组织输入拒绝及原租户回读记录 | 第二批不可用或输入被拒时零下游发布 | 缺真实抽取批次及逐行对账。[订单验收](../../tools/smoke/data-integration-wp2-8/noon/README.md) |
 | Amazon 经紫鸟 · 合成月结 CSV 及交付记录 | 真实服务校验长度与哈希，按发布版本回读并核对交易行 | 已有他组织读取数据集、事务、文件的拒绝记录 | 文件长度不符拒绝交付，输入拒绝后最后成功版本可读 | 缺授权 Transaction View 文件、实际列布局及交付记录对账。[月结验收](../../tools/smoke/data-integration-wp2-8/amazon/README.md) |
+
+### MySQL 订单作为 Pipeline 固定版本输入 {#mysql-pipeline-pin}
+
+**跨租户输入拒绝（WP2.4，实测基线 `eba829261`）。** A、B 分别从本地 MySQL 8.4 的两张订单表同步合成数据并发布 v1。B 的 Pipeline 先用本租户的 v1 构建成功（运行 `7e53e769-6ab5-493e-8e75-dd43aa1c3c77`），随后仅将输入切换到 A 的数据集、`main`、v1 和对应的已提交事务。配置保存返回 HTTP 200。运行 `f9ff7d8b-253e-4432-b797-2b31f500058b` 在输入节点报 `batched_dataset_404: dataset not found`，投影和输出节点均被取消。
+
+拒绝前后，B 的输出清单均只有一个版本、一个事务文件。两侧独立只读账号分别按原事务下载，各自的文件 ID、字节和 SHA-256 均与拒绝前一致。
+
+| 回读对象 | 事务 ID | 文件 ID | 订单号 | SHA-256 |
+| --- | --- | --- | --- | --- |
+| A 的 MySQL 同步输入 v1 | `a1522c34-012b-41c8-b324-0165c2d6a603` | `45ace02e-adf9-47d8-b9af-36aa4a2b6a1a` | `9007`、`9011` | `a65148e61faeb6a5c06a3addbc01a08af7069c2ac4e25d3b253ca790fd80f796` |
+| B 的最后成功输出 | `77ed145a-ff8c-45fb-b3b9-29d05fd0c579` | `75dd4109-ff01-47e3-9a03-b0b2e2152256` | `0007`、`0011` | `70c343adc6b2829ea08bc1794ae2bb2f33f007aef89306704960f77b67da7054` |
 
 ### PostgreSQL 订单作为 Pipeline 固定版本输入 {#postgresql-pipeline-pin}
 
