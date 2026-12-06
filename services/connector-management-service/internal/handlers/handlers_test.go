@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -1963,7 +1964,9 @@ func TestHTTPMediaSetRuntimeDispatchesAcceptedFiles(t *testing.T) {
 
 func TestConnectorAvailabilityUsesTesterForExactType(t *testing.T) {
 	t.Parallel()
-	for _, active := range []string{"gcs", "azure_blob", "adls", "onelake", "snowflake", "bigquery", "databricks", "kinesis", "iot", "sap", "csv", "json", "parquet", "generic"} {
+	galleryTypes := []string{"gcs", "azure_blob", "adls", "onelake", "snowflake", "bigquery", "databricks", "kinesis", "iot", "sap", "csv", "json", "parquet", "generic"}
+	detailOnlyTypes := []string{"mssql", "oracle", "odbc", "jdbc", "excel", "sftp", "open_table_catalog", "salesforce", "graphql", "ldap", "tableau", "power_bi"}
+	for _, active := range append(galleryTypes, detailOnlyTypes...) {
 		t.Run(active, func(t *testing.T) {
 			registry := adapters.NewRegistry()
 			registry.MustRegister(active, adapters.SingletonFactory(testConnectionAdapter{}))
@@ -1976,13 +1979,13 @@ func TestConnectorAvailabilityUsesTesterForExactType(t *testing.T) {
 			h.GetConnectorCatalog(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 			var catalog models.GalleryCatalog
 			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &catalog))
-			for _, typ := range []string{"gcs", "google_cloud_storage", "azure_blob", "adls", "onelake", "snowflake", "bigquery", "databricks", "kinesis", "iot", "sap", "csv", "json", "parquet", "generic"} {
+			for _, typ := range append(append([]string{"google_cloud_storage"}, galleryTypes...), detailOnlyTypes...) {
 				want := typ == active
 				found := false
 				for _, entry := range catalog.Connectors {
 					if entry.Type == typ {
 						found = true
-						require.Equal(t, want, entry.Available)
+						require.Equal(t, want && slices.Contains(galleryTypes, typ), entry.Available, typ)
 					}
 				}
 				require.True(t, found)

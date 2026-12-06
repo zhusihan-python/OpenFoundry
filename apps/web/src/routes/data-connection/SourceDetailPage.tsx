@@ -40,6 +40,8 @@ type Tab = 'overview' | 'registrations' | 'networking' | 'credentials' | 'capabi
 const REGISTERED_TESTER_TYPES = new Set([
   'gcs', 'google_cloud_storage', 'azure_blob', 'adls', 'onelake',
   'snowflake', 'bigquery', 'databricks', 'kinesis', 'iot', 'sap',
+  'mssql', 'oracle', 'odbc', 'jdbc', 'excel', 'sftp', 'open_table_catalog',
+  'salesforce', 'graphql', 'ldap', 'tableau', 'power_bi',
 ]);
 
 const MEDIA_SYNC_CONNECTORS = new Set(['s3', 'onelake', 'abfs']);
