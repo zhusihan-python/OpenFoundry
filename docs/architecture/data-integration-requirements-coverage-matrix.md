@@ -140,6 +140,10 @@
 
 两次凭据保存、两次同步触发和两次终态回读均按请求 ID 匹配到独立的网关事件。采集窗口内检查了 11 条完整事件 JSON，共 7,441 字节，两枚测试令牌的明文命中数均为零。[脱敏事件索引](evidence/di-02/rest-bearer-nats-gateway-audit.json)中的 `token_matches` 依次记录有效、无效令牌的命中数。结论限于本次部署、主题和采集窗口。
 
+**标准 4 · PostgreSQL 订单来源密码的网关审计事件（实测基线 `382709c75`）。** 本地网关连接 NATS JetStream 2.10.29。保存密码前先订阅 `of.audit.gateway`，用目录请求确认采集。有效读取密码使 `sales.orders` 首次同步成功并发布 v1。保持主机、账号和表不变，只替换密码后，同一同步任务失败，源库新增一条该账号的密码认证失败记录。只读账号回查仍只有 v1，事务 ID 未变。
+
+两次凭据保存、两次同步触发和两次终态回读均按请求 ID 匹配到独立事件。采集窗口内检查了 11 条完整事件 JSON，共 7,440 字节，两枚一次性测试密码的明文命中数均为零。[脱敏事件索引](evidence/di-02/postgresql-nats-gateway-audit.json)中的 `password_matches` 依次记录有效、无效密码的命中数。结论限于本次本地部署、主题及采集窗口。
+
 ### MySQL 订单作为 Pipeline 固定版本输入 {#mysql-pipeline-pin}
 
 **跨租户输入拒绝（WP2.4，实测基线 `eba829261`）。** A、B 分别从本地 MySQL 8.4 的两张订单表同步合成数据并发布 v1。B 的 Pipeline 先用本租户的 v1 构建成功（运行 `7e53e769-6ab5-493e-8e75-dd43aa1c3c77`），随后仅将输入切换到 A 的数据集、`main`、v1 和对应的已提交事务。配置保存返回 HTTP 200。运行 `f9ff7d8b-253e-4432-b797-2b31f500058b` 在输入节点报 `batched_dataset_404: dataset not found`，投影和输出节点均被取消。
