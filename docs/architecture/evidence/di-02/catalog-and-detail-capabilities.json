@@ -1,0 +1,523 @@
+{
+  "commit": "f3042488d139372a4f410e9f45a569833768bdb9",
+  "environment": "Local Docker, test identity, gateway and connector, Kafka 3.7.1",
+  "catalog": [
+    {
+      "type": "postgresql",
+      "name": "PostgreSQL",
+      "available": true
+    },
+    {
+      "type": "postgres",
+      "name": "PostgreSQL",
+      "available": false
+    },
+    {
+      "type": "mysql",
+      "name": "MySQL",
+      "available": true
+    },
+    {
+      "type": "mssql",
+      "name": "Microsoft SQL Server",
+      "available": false
+    },
+    {
+      "type": "oracle",
+      "name": "Oracle Database",
+      "available": false
+    },
+    {
+      "type": "odbc",
+      "name": "ODBC",
+      "available": false
+    },
+    {
+      "type": "jdbc",
+      "name": "JDBC",
+      "available": false
+    },
+    {
+      "type": "snowflake",
+      "name": "Snowflake",
+      "available": false
+    },
+    {
+      "type": "bigquery",
+      "name": "BigQuery",
+      "available": false
+    },
+    {
+      "type": "databricks",
+      "name": "Databricks",
+      "available": false
+    },
+    {
+      "type": "s3",
+      "name": "Amazon S3",
+      "available": true
+    },
+    {
+      "type": "azure_blob",
+      "name": "Azure Blob",
+      "available": false
+    },
+    {
+      "type": "adls",
+      "name": "Azure Data Lake Storage",
+      "available": false
+    },
+    {
+      "type": "onelake",
+      "name": "Microsoft OneLake",
+      "available": false
+    },
+    {
+      "type": "gcs",
+      "name": "Google Cloud Storage",
+      "available": false
+    },
+    {
+      "type": "google_cloud_storage",
+      "name": "Google Cloud Storage",
+      "available": false
+    },
+    {
+      "type": "parquet",
+      "name": "Parquet file",
+      "available": false
+    },
+    {
+      "type": "csv",
+      "name": "CSV file",
+      "available": false
+    },
+    {
+      "type": "json",
+      "name": "JSON file",
+      "available": false
+    },
+    {
+      "type": "excel",
+      "name": "Excel file",
+      "available": false
+    },
+    {
+      "type": "sftp",
+      "name": "SFTP",
+      "available": false
+    },
+    {
+      "type": "generic",
+      "name": "Generic open-table catalog",
+      "available": false
+    },
+    {
+      "type": "open_table_catalog",
+      "name": "Open Table Catalog",
+      "available": false
+    },
+    {
+      "type": "kafka",
+      "name": "Kafka",
+      "available": true
+    },
+    {
+      "type": "kinesis",
+      "name": "Amazon Kinesis",
+      "available": false
+    },
+    {
+      "type": "iot",
+      "name": "IoT / IIoT feed",
+      "available": false
+    },
+    {
+      "type": "salesforce",
+      "name": "Salesforce",
+      "available": false
+    },
+    {
+      "type": "rest_api",
+      "name": "REST API",
+      "available": true
+    },
+    {
+      "type": "graphql",
+      "name": "GraphQL",
+      "available": false
+    },
+    {
+      "type": "ldap",
+      "name": "LDAP",
+      "available": false
+    },
+    {
+      "type": "tableau",
+      "name": "Tableau",
+      "available": false
+    },
+    {
+      "type": "power_bi",
+      "name": "Power BI",
+      "available": false
+    },
+    {
+      "type": "sap",
+      "name": "SAP",
+      "available": false
+    }
+  ],
+  "browser_cards": [
+    {
+      "name": "Amazon S3",
+      "desc": "Shared object storage template for path discovery and artifact sync.",
+      "enabled": true
+    },
+    {
+      "name": "Azure Blob",
+      "desc": "Shared object storage template for path discovery and artifact sync.",
+      "enabled": false
+    },
+    {
+      "name": "Azure Data Lake Storage",
+      "desc": "Shared object storage template for path discovery and artifact sync.",
+      "enabled": false
+    },
+    {
+      "name": "Microsoft OneLake",
+      "desc": "Shared object storage template for path discovery and artifact sync.",
+      "enabled": false
+    },
+    {
+      "name": "Google Cloud Storage",
+      "desc": "Shared object storage template for path discovery and artifact sync.",
+      "enabled": false
+    },
+    {
+      "name": "Google Cloud Storage",
+      "desc": "Shared object storage template for path discovery and artifact sync.",
+      "enabled": false
+    },
+    {
+      "name": "Parquet file",
+      "desc": "Shared object storage template for path discovery and artifact sync.",
+      "enabled": false
+    },
+    {
+      "name": "CSV file",
+      "desc": "Shared object storage template for path discovery and artifact sync.",
+      "enabled": false
+    },
+    {
+      "name": "JSON file",
+      "desc": "Shared object storage template for path discovery and artifact sync.",
+      "enabled": false
+    },
+    {
+      "name": "Excel file",
+      "desc": "Shared object storage template for path discovery and artifact sync.",
+      "enabled": false
+    },
+    {
+      "name": "SFTP",
+      "desc": "Shared object storage template for path discovery and artifact sync.",
+      "enabled": false
+    },
+    {
+      "name": "Generic open-table catalog",
+      "desc": "Shared object storage template for path discovery and artifact sync.",
+      "enabled": false
+    },
+    {
+      "name": "Open Table Catalog",
+      "desc": "Shared object storage template for path discovery and artifact sync.",
+      "enabled": false
+    },
+    {
+      "name": "PostgreSQL",
+      "desc": "Shared SQL connector contract with validation, discovery and virtual tables.",
+      "enabled": true
+    },
+    {
+      "name": "MySQL",
+      "desc": "Shared SQL connector contract with validation, discovery and virtual tables.",
+      "enabled": true
+    },
+    {
+      "name": "Microsoft SQL Server",
+      "desc": "Shared SQL connector contract with validation, discovery and virtual tables.",
+      "enabled": false
+    },
+    {
+      "name": "Oracle Database",
+      "desc": "Shared SQL connector contract with validation, discovery and virtual tables.",
+      "enabled": false
+    },
+    {
+      "name": "ODBC",
+      "desc": "Standardizes private-network SQL driver connectivity through DSNs, JDBC URLs, and remote bridge catalogs.",
+      "enabled": false
+    },
+    {
+      "name": "JDBC",
+      "desc": "Standardizes private-network SQL driver connectivity through DSNs, JDBC URLs, and remote bridge catalogs.",
+      "enabled": false
+    },
+    {
+      "name": "Kafka",
+      "desc": "Shared event-bus template with topic discovery, zero-copy preview and sync.",
+      "enabled": true
+    },
+    {
+      "name": "Amazon Kinesis",
+      "desc": "Shared event-bus template with topic discovery, zero-copy preview and sync.",
+      "enabled": false
+    },
+    {
+      "name": "IoT / IIoT feed",
+      "desc": "Shared event-bus template with topic discovery, zero-copy preview and sync.",
+      "enabled": false
+    },
+    {
+      "name": "Snowflake",
+      "desc": "Optimized for discovery plus virtual-table query flows.",
+      "enabled": false
+    },
+    {
+      "name": "BigQuery",
+      "desc": "Optimized for discovery plus virtual-table query flows.",
+      "enabled": false
+    },
+    {
+      "name": "Databricks",
+      "desc": "Optimized for discovery plus virtual-table query flows.",
+      "enabled": false
+    },
+    {
+      "name": "Salesforce",
+      "desc": "Shared SaaS adapter contract with discovery and normalized sync flows.",
+      "enabled": false
+    },
+    {
+      "name": "LDAP",
+      "desc": "Shared SaaS adapter contract with discovery and normalized sync flows.",
+      "enabled": false
+    },
+    {
+      "name": "Tableau",
+      "desc": "Bridges BI semantic layers into discovery, virtual-table previews, and scheduled extracts.",
+      "enabled": false
+    },
+    {
+      "name": "Power BI",
+      "desc": "Bridges BI semantic layers into discovery, virtual-table previews, and scheduled extracts.",
+      "enabled": false
+    },
+    {
+      "name": "SAP",
+      "desc": "ERP connector contract for entity discovery and normalized operational data sync.",
+      "enabled": false
+    },
+    {
+      "name": "REST API",
+      "desc": "Shared SaaS adapter contract with discovery and normalized sync flows.",
+      "enabled": true
+    },
+    {
+      "name": "GraphQL",
+      "desc": "Shared SaaS adapter contract with discovery and normalized sync flows.",
+      "enabled": false
+    }
+  ],
+  "details": [
+    {
+      "type": "mssql",
+      "name": "detail-164-mssql",
+      "available": false,
+      "test_flag": false,
+      "notice": true,
+      "heading": "detail-164-mssql",
+      "visible": true,
+      "enabled": false,
+      "cardEnabled": false
+    },
+    {
+      "type": "oracle",
+      "name": "detail-164-oracle",
+      "available": false,
+      "test_flag": false,
+      "notice": true,
+      "heading": "detail-164-oracle",
+      "visible": true,
+      "enabled": false,
+      "cardEnabled": false
+    },
+    {
+      "type": "odbc",
+      "name": "detail-164-odbc",
+      "available": false,
+      "test_flag": false,
+      "notice": true,
+      "heading": "detail-164-odbc",
+      "visible": true,
+      "enabled": false,
+      "cardEnabled": false
+    },
+    {
+      "type": "jdbc",
+      "name": "detail-164-jdbc",
+      "available": false,
+      "test_flag": false,
+      "notice": true,
+      "heading": "detail-164-jdbc",
+      "visible": true,
+      "enabled": false,
+      "cardEnabled": false
+    },
+    {
+      "type": "excel",
+      "name": "detail-164-excel",
+      "available": false,
+      "test_flag": false,
+      "notice": true,
+      "heading": "detail-164-excel",
+      "visible": true,
+      "enabled": false,
+      "cardEnabled": false
+    },
+    {
+      "type": "sftp",
+      "name": "detail-164-sftp",
+      "available": false,
+      "test_flag": false,
+      "notice": true,
+      "heading": "detail-164-sftp",
+      "visible": true,
+      "enabled": false,
+      "cardEnabled": false
+    },
+    {
+      "type": "open_table_catalog",
+      "name": "detail-164-open_table_catalog",
+      "available": false,
+      "test_flag": false,
+      "notice": true,
+      "heading": "detail-164-open_table_catalog",
+      "visible": true,
+      "enabled": false,
+      "cardEnabled": false
+    },
+    {
+      "type": "salesforce",
+      "name": "detail-164-salesforce",
+      "available": false,
+      "test_flag": false,
+      "notice": true,
+      "heading": "detail-164-salesforce",
+      "visible": true,
+      "enabled": false,
+      "cardEnabled": false
+    },
+    {
+      "type": "graphql",
+      "name": "detail-164-graphql",
+      "available": false,
+      "test_flag": false,
+      "notice": true,
+      "heading": "detail-164-graphql",
+      "visible": true,
+      "enabled": false,
+      "cardEnabled": false
+    },
+    {
+      "type": "ldap",
+      "name": "detail-164-ldap",
+      "available": false,
+      "test_flag": false,
+      "notice": true,
+      "heading": "detail-164-ldap",
+      "visible": true,
+      "enabled": false,
+      "cardEnabled": false
+    },
+    {
+      "type": "tableau",
+      "name": "detail-164-tableau",
+      "available": false,
+      "test_flag": false,
+      "notice": true,
+      "heading": "detail-164-tableau",
+      "visible": true,
+      "enabled": false,
+      "cardEnabled": false
+    },
+    {
+      "type": "power_bi",
+      "name": "detail-164-power_bi",
+      "available": false,
+      "test_flag": false,
+      "notice": true,
+      "heading": "detail-164-power_bi",
+      "visible": true,
+      "enabled": false,
+      "cardEnabled": false
+    },
+    {
+      "type": "csv",
+      "name": "detail-164-csv",
+      "available": false,
+      "test_flag": false,
+      "notice": true,
+      "heading": "detail-164-csv",
+      "visible": true,
+      "enabled": false,
+      "cardEnabled": false
+    },
+    {
+      "type": "json",
+      "name": "detail-164-json",
+      "available": false,
+      "test_flag": false,
+      "notice": true,
+      "heading": "detail-164-json",
+      "visible": true,
+      "enabled": false,
+      "cardEnabled": false
+    },
+    {
+      "type": "parquet",
+      "name": "detail-164-parquet",
+      "available": false,
+      "test_flag": false,
+      "notice": true,
+      "heading": "detail-164-parquet",
+      "visible": true,
+      "enabled": false,
+      "cardEnabled": false
+    },
+    {
+      "type": "generic",
+      "name": "detail-164-generic",
+      "available": false,
+      "test_flag": false,
+      "notice": true,
+      "heading": "detail-164-generic",
+      "visible": true,
+      "enabled": false,
+      "cardEnabled": false
+    },
+    {
+      "type": "kafka",
+      "name": "detail-164-kafka",
+      "available": true,
+      "test_flag": true,
+      "notice": false,
+      "heading": "detail-164-kafka",
+      "visible": true,
+      "enabled": true,
+      "result": "✓ connected to kafka cluster (0 broker(s), 0 topic(s)) · 3ms",
+      "cardEnabled": true
+    }
+  ]
+}
