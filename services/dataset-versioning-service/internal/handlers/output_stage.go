@@ -257,6 +257,9 @@ func (h *Handlers) StageDatasetOutput(w http.ResponseWriter, r *http.Request) {
 		writeJSONErr(w, http.StatusNotFound, "dataset not found")
 		return
 	}
+	if !allowFormalWrite(w, r, dataset.ID, branch) {
+		return
+	}
 	if branch != dataset.ActiveBranch {
 		writeJSONErr(w, http.StatusBadRequest, "staged outputs require the dataset's active branch")
 		return

@@ -40,11 +40,11 @@
 package server
 
 import (
-	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/openfoundry/openfoundry-go/services/pipeline-build-service/internal/postgres"
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/openfoundry/openfoundry-go/services/pipeline-build-service/internal/postgres"
 	"log/slog"
 	"net/http"
 	"time"
@@ -72,6 +72,7 @@ func New(cfg *config.Config, m *observability.Metrics, probes ...capabilities.De
 
 func BuildRouter(cfg *config.Config, m *observability.Metrics, probes ...capabilities.DependencyProbe) http.Handler {
 	r := chi.NewRouter()
+	r.Use(authmw.FormalOutputMiddleware())
 	r.Use(chimw.RequestID, chimw.RealIP, chimw.Recoverer)
 	r.Use(chimw.Timeout(60 * time.Second))
 

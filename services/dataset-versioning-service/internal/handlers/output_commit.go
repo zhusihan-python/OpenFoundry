@@ -228,6 +228,9 @@ func (h *Handlers) commitDatasetOutputLegacy(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	if !allowFormalWrite(w, r, dataset.ID, branch.Name) {
+		return
+	}
 	txType := body.TransactionType
 	if txType == "" {
 		txType = models.TransactionTypeSnapshot
@@ -384,6 +387,9 @@ func (h *Handlers) commitDatasetOutputKeyed(w http.ResponseWriter, r *http.Reque
 	datasetID, err := outputDatasetIDFromRID(datasetIDParam(r))
 	if err != nil {
 		writeJSONErr(w, http.StatusNotFound, "dataset not found")
+		return
+	}
+	if !allowFormalWrite(w, r, datasetID, branchName) {
 		return
 	}
 	scope := tenantScopeFromClaims(claims)
@@ -677,6 +683,9 @@ func (h *Handlers) resolveOrCreateOutputDataset(r *http.Request, body *models.Co
 	if exists, exErr := h.Repo.DatasetExists(r.Context(), id); exErr != nil {
 		return nil, exErr
 	} else if exists {
+		return nil, repo.ErrNotFound
+	}
+	if authmw.FormalOutputFromContext(r.Context()).Denies(claims, id, "") {
 		return nil, repo.ErrNotFound
 	}
 	name := strings.TrimSpace(body.DatasetName)

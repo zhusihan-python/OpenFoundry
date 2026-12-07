@@ -19,3 +19,20 @@ The evidence directory contains synthetic source files, downloaded snapshots, th
 `lingxing`, `noon` and `amazon` run the three source handoffs of `tools/smoke/data-integration-wp2-8` through this entry, and `lingxing-gateway`, `noon-gateway` and `amazon-gateway` the same rounds with their objects also accepted through the edge gateway; the [README of that directory](../data-integration-wp2-8/README.md) holds both.
 
 Set `WP23_VERIFY_UI=1` to verify the gallery and the configured source in ego-browser with the installed web workspace dependencies. The Vite bootstrap and profile responses are fixtures; catalog and per-source capabilities come from the real connector service.
+
+### DI-03 formal output authorization
+
+Run `bash tools/smoke/data-integration-wp2-3/run.sh formal-output` from a clean checkout.
+The isolated Compose profile configures the same `OF_FORMAL_OUTPUT_POLICY` in
+Pipeline Build Service and Dataset Versioning Service before startup. Its JSON
+object contains one tenant UUID (`tenant`), dataset UUID (`dataset`), target
+branch (`branch`) and verified JWT subject UUID (`subject`). Omit the variable
+to keep the default development behavior. A present invalid policy prevents
+startup. The publisher still needs ordinary dataset write permission.
+Deploy both guards before designating an existing output as formal.
+
+The fixture exercises both run routes, retry, direct publication, transaction
+download and a separate development output. Identities are locally signed.
+This does not configure a GitHub workflow or establish production CI identity.
+Dataset-wide mutations with no reliably bound target branch require the
+publisher on the designated dataset. Ordinary datasets remain unchanged.

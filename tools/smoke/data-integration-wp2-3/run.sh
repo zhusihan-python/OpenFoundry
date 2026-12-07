@@ -20,6 +20,7 @@ case "$source_type" in
   lingxing-gateway|noon-gateway|amazon-gateway) source_type=${source_type%-gateway}; WP23_OBJECT_GATEWAY=1 ;;
 esac
 case "$source_type" in
+  formal-output) orders_script="$here/formal_output.py" ;;
   s3) ;;
   noon) orders_script="$here/../data-integration-wp2-8/noon/smoke.py" ;;
   noon-preview) orders_script="$here/../data-integration-wp2-8/noon/preview.py"; gateway=1 ;;
@@ -29,7 +30,7 @@ case "$source_type" in
   lingxing) orders_script="$here/../data-integration-wp2-8/smoke.py" ;;
   postgresql) table_fixture="$here/../data-integration-wp2-5" ;;
   mysql) table_fixture="$here/../data-integration-wp2-4" ;;
-  *) echo "usage: $0 [s3|postgresql|mysql|lingxing|lingxing-manifest|noon|amazon|noon-preview|amazon-preview|lingxing-gateway|noon-gateway|amazon-gateway]" >&2; exit 2 ;;
+  *) echo "usage: $0 [formal-output|s3|postgresql|mysql|lingxing|lingxing-manifest|noon|amazon|noon-preview|amazon-preview|lingxing-gateway|noon-gateway|amazon-gateway]" >&2; exit 2 ;;
 esac
 if (( gateway )); then
   command -v ego-browser >/dev/null || { echo "$source_type needs ego-browser on PATH" >&2; exit 2; }
@@ -59,6 +60,11 @@ if [[ -n "$table_fixture" ]]; then
   WP25_TLS=$(mktemp -d)
   compose+=(-f "$table_fixture/compose.yaml")
   orders_script="$table_fixture/orders.py"
+fi
+if [[ "$source_type" == formal-output ]]; then
+  export OF_FORMAL_OUTPUT_POLICY
+  OF_FORMAL_OUTPUT_POLICY=$(python3 -c 'import json,uuid; print(json.dumps({**{k:str(uuid.uuid4()) for k in ("tenant","dataset","subject")},"branch":"main"}))')
+  compose+=(-f "$here/formal-output.compose.yaml")
 fi
 echo "Evidence directory: $state"
 cleanup() {
