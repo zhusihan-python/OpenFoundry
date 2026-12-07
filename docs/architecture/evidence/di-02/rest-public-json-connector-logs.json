@@ -1,0 +1,235 @@
+{
+  "commit": "f356a6876449e1073652869cbd3136057ed79a31",
+  "secret_ref": "oauth_token",
+  "source_id": "778e9022-b321-45b5-b258-4f89361cf0a4",
+  "sync_id": "909b071f-1eb1-44f8-88f9-cbbd703633fc",
+  "successful_run": "0c5e9156-d0b4-4ae9-900f-91b7fea9b062",
+  "failed_run": "fdf81bf0-2976-450c-b20e-3c1155e9b953",
+  "target_http": {
+    "valid": [
+      200,
+      200
+    ],
+    "invalid": [
+      401
+    ]
+  },
+  "failure": "rest sync: upstream returned status 401",
+  "versions_before": [
+    [
+      1,
+      "f3afc267-1f70-4d6e-8314-aaf67f857a4e"
+    ]
+  ],
+  "versions_after": [
+    [
+      1,
+      "f3afc267-1f70-4d6e-8314-aaf67f857a4e"
+    ]
+  ],
+  "public_json": [
+    {
+      "request_id": "aa30f0a2-57ca-46e2-8c61-3f8e51919ed7",
+      "phase": "valid",
+      "method": "POST",
+      "path": "/api/v1/data-connection/sources",
+      "status": 201,
+      "bytes": 1206,
+      "hits": [
+        0,
+        0
+      ]
+    },
+    {
+      "request_id": "7938dcc9-34d0-4214-984e-5506a08c1701",
+      "phase": "valid",
+      "method": "POST",
+      "path": "/api/v1/data-connection/sources/778e9022-b321-45b5-b258-4f89361cf0a4/credentials",
+      "status": 200,
+      "bytes": 241,
+      "hits": [
+        0,
+        0
+      ]
+    },
+    {
+      "request_id": "62c2473f-f5c9-4f97-9544-871725438872",
+      "phase": "valid",
+      "method": "GET",
+      "path": "/api/v1/data-connection/sources/778e9022-b321-45b5-b258-4f89361cf0a4",
+      "status": 200,
+      "bytes": 1206,
+      "hits": [
+        0,
+        0
+      ]
+    },
+    {
+      "request_id": "80ae99af-7da6-4c61-a1bf-a25049a07bf5",
+      "phase": "valid",
+      "method": "GET",
+      "path": "/api/v1/data-connection/sources/778e9022-b321-45b5-b258-4f89361cf0a4/credentials",
+      "status": 200,
+      "bytes": 243,
+      "hits": [
+        0,
+        0
+      ]
+    },
+    {
+      "request_id": "b9f3c864-0cee-4d58-a119-b54d24f633d5",
+      "phase": "valid",
+      "method": "POST",
+      "path": "/api/v1/data-connection/syncs",
+      "status": 201,
+      "bytes": 334,
+      "hits": [
+        0,
+        0
+      ]
+    },
+    {
+      "request_id": "81038c75-ecbd-44e1-ba32-983ce3bc3771",
+      "phase": "valid",
+      "method": "POST",
+      "path": "/api/v1/data-connection/syncs/909b071f-1eb1-44f8-88f9-cbbd703633fc/run",
+      "status": 202,
+      "bytes": 696,
+      "hits": [
+        0,
+        0
+      ]
+    },
+    {
+      "request_id": "378e54f3-fc6f-42a4-bd4d-5b222082c754",
+      "phase": "valid",
+      "method": "GET",
+      "path": "/api/v1/data-connection/syncs/909b071f-1eb1-44f8-88f9-cbbd703633fc/runs/0c5e9156-d0b4-4ae9-900f-91b7fea9b062",
+      "status": 200,
+      "bytes": 696,
+      "hits": [
+        0,
+        0
+      ]
+    },
+    {
+      "request_id": "5836362c-754c-4711-9c8c-ff76aabec093",
+      "phase": "valid",
+      "method": "GET",
+      "path": "/api/v1/datasets/e8c87765-4d09-4640-8af1-77f3fe4ca71e/versions",
+      "status": 200,
+      "bytes": 405,
+      "hits": [
+        0,
+        0
+      ]
+    },
+    {
+      "request_id": "33481926-3345-46a1-bf9f-d8e3f14bde78",
+      "phase": "invalid",
+      "method": "POST",
+      "path": "/api/v1/data-connection/sources/778e9022-b321-45b5-b258-4f89361cf0a4/credentials",
+      "status": 200,
+      "bytes": 242,
+      "hits": [
+        0,
+        0
+      ]
+    },
+    {
+      "request_id": "f23dd4b7-bb0a-4761-8b68-322114783a29",
+      "phase": "invalid",
+      "method": "GET",
+      "path": "/api/v1/data-connection/sources/778e9022-b321-45b5-b258-4f89361cf0a4",
+      "status": 200,
+      "bytes": 1206,
+      "hits": [
+        0,
+        0
+      ]
+    },
+    {
+      "request_id": "5653c103-6390-42de-9c23-d3b27e15b180",
+      "phase": "invalid",
+      "method": "GET",
+      "path": "/api/v1/data-connection/sources/778e9022-b321-45b5-b258-4f89361cf0a4/credentials",
+      "status": 200,
+      "bytes": 244,
+      "hits": [
+        0,
+        0
+      ]
+    },
+    {
+      "request_id": "2b17a975-9b07-4d34-b6cc-dd76787d163f",
+      "phase": "invalid",
+      "method": "POST",
+      "path": "/api/v1/data-connection/syncs/909b071f-1eb1-44f8-88f9-cbbd703633fc/run",
+      "status": 202,
+      "bytes": 581,
+      "hits": [
+        0,
+        0
+      ]
+    },
+    {
+      "request_id": "9b329d11-6a5e-4071-b67d-ab0af7122976",
+      "phase": "invalid",
+      "method": "GET",
+      "path": "/api/v1/data-connection/syncs/909b071f-1eb1-44f8-88f9-cbbd703633fc/runs/fdf81bf0-2976-450c-b20e-3c1155e9b953",
+      "status": 200,
+      "bytes": 581,
+      "hits": [
+        0,
+        0
+      ]
+    },
+    {
+      "request_id": "a9ae45b5-7871-429b-892b-9ea62a5424b6",
+      "phase": "invalid",
+      "method": "GET",
+      "path": "/api/v1/datasets/e8c87765-4d09-4640-8af1-77f3fe4ca71e/versions",
+      "status": 200,
+      "bytes": 405,
+      "hits": [
+        0,
+        0
+      ]
+    }
+  ],
+  "connector_logs": {
+    "valid": {
+      "start": "2026-12-06T17:56:00.435095+00:00",
+      "end": "2026-12-06T17:56:00.725892+00:00",
+      "lines": 1,
+      "bytes": 223,
+      "hits": [
+        0,
+        0
+      ],
+      "status": "passed"
+    },
+    "invalid": {
+      "start": "2026-12-06T17:56:00.725892+00:00",
+      "end": "2026-12-06T17:56:00.744933+00:00",
+      "lines": 1,
+      "bytes": 220,
+      "hits": [
+        0,
+        0
+      ],
+      "status": "passed"
+    },
+    "both": {
+      "start": "2026-12-06T17:56:00.435095+00:00",
+      "end": "2026-12-06T17:56:00.744933+00:00",
+      "lines": 2,
+      "bytes": 443,
+      "hits": [
+        0,
+        0
+      ],
+      "status": "passed"
+    }
+  }
+}

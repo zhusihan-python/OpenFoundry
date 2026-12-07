@@ -118,7 +118,7 @@
 | noon 订单行 | `98f780a2b` 的双店合成订单核对店铺、行键和报价，`33d9b0c53` 记录输入拒绝后原产物回读。 | 待获授权的订单行批次，保留店铺、item_nr、offer_price 和币种，逐行对账。 |
 | Amazon 经紫鸟月结 | OpenFoundry `12072542b` 与 Core `c6684d0bb` 核对合成 Transaction View 原件、交付登记及按事务下载。 | 待获授权的原 CSV 与对应交付登记，核对店铺、站点、月份、列布局、文件字节及交易行。 |
 
-**其余条款。** 标准 2 的三个来源均已有 WP2.7 实现位置与交接映射，见本文各来源小节。标准 3 的出站 Webhook 已有 WP2.1 的 29/29 项真实 HTTP 与 PostgreSQL 验收。标准 4 的生产独立密钥门控已有 WP2.2 验收；本次核对的逐源记录尚未完整列出公开 JSON 和服务日志的凭据检查范围。标准 5 的同部署复验见下文。
+**其余条款。** 标准 2 的三个来源均已有 WP2.7 实现位置与交接映射，见本文各来源小节。标准 3 的出站 Webhook 已有 WP2.1 的 29/29 项真实 HTTP 与 PostgreSQL 验收。标准 4 的四类来源已完成本地凭据复验，见[证据汇总与生产待办](#di02-standard4-review)。标准 5 的同部署复验见下文。
 
 **标准 5 收尾验收（基线 `f3042488d`，#164 合入 develop）。** 本机 Docker 部署的在线目录返回 33 个类型。真实浏览器的普通「新建数据源」页隐藏 `postgres` 别名后显示 32 张卡片；逐项比对名称、说明、可用状态和出现次数，全部一致。5 张可选卡片为 PostgreSQL、MySQL、Amazon S3、Kafka 和 REST API。可选表示可进入向导，不代表已验证外部来源连通性。
 
@@ -150,6 +150,18 @@
 
 两次凭据保存、两次同步触发和两次终态回读均按请求 ID 匹配到独立的网关事件。采集窗口内检查了 11 条完整事件 JSON，共 7,441 字节，两枚测试令牌的明文命中数均为零。[脱敏事件索引](evidence/di-02/rest-bearer-nats-gateway-audit.json)中的 `token_matches` 依次记录有效、无效令牌的命中数。结论限于本次部署、主题和采集窗口。
 
+**REST 订单来源的公开 JSON 与 Connector 日志（实测基线 `f356a6876`）。** 同一来源通过 `secret_ref=oauth_token` 使用有效令牌，订单服务两次返回 HTTP 200，首次同步发布 v1。只替换为无效令牌后，订单服务返回 HTTP 401，同步失败。只读账号回查仍只有原事务的 v1。
+
+两轮均检查了凭据保存、来源详情、凭据列表、同步触发和终态回读的公开 JSON，并扫描对应时间窗内 Connector 容器带时间戳的 stdout/stderr。
+
+| 同步场景 | 公开 JSON 响应 | Connector 日志 |
+| --- | --- | --- |
+| 有效令牌 | 8 项，5,027 字节 | 1 行，223 字节 |
+| 无效令牌 | 6 项，3,259 字节 | 1 行，220 字节 |
+| 合计 | 14 项，8,286 字节 | 2 行，443 字节 |
+
+上述响应和日志中，两枚一次性 Bearer 令牌的明文命中数均为零。[脱敏响应索引与日志计数](evidence/di-02/rest-public-json-connector-logs.json)中的 `hits` 依次对应有效、无效令牌。本批未启用 NATS。
+
 **标准 4 · PostgreSQL 订单来源密码的网关审计事件（实测基线 `382709c75`）。** 本地网关连接 NATS JetStream 2.10.29。保存密码前先订阅 `of.audit.gateway`，用目录请求确认采集。有效读取密码使 `sales.orders` 首次同步成功并发布 v1。保持主机、账号和表不变，只替换密码后，同一同步任务失败，源库新增一条该账号的密码认证失败记录。只读账号回查仍只有 v1，事务 ID 未变。
 
 两次凭据保存、两次同步触发和两次终态回读均按请求 ID 匹配到独立事件。采集窗口内检查了 11 条完整事件 JSON，共 7,440 字节，两枚一次性测试密码的明文命中数均为零。[脱敏事件索引](evidence/di-02/postgresql-nats-gateway-audit.json)中的 `password_matches` 依次记录有效、无效密码的命中数。结论限于本次本地部署、主题及采集窗口。
@@ -163,6 +175,21 @@
 | 合计 | 14 项，5,834 字节 | 2 行，443 字节 |
 
 上述响应和日志中，两枚一次性密码的明文命中数均为零。[脱敏响应索引与日志计数](evidence/di-02/postgresql-public-json-connector-logs.json)中的 `hits` 依次对应有效、无效密码。结论限于本次部署、响应及采集窗口。本批未启用 NATS；网关事件沿用上一批的独立记录。
+
+#### 标准 4 收尾盘点（2026-12-07） {#di02-standard4-review}
+
+**本地逐源复验通过。** 各来源的公开 JSON、Connector 容器日志和网关 NATS 事件按各自实测提交与采集窗口核对，所查凭据的明文命中数均为零。MySQL 的失败场景通过锁定读取账号触发，检查同一枚密码；其余三类分别检查有效和无效两枚测试凭据。
+
+| 来源 | 公开 JSON | Connector 日志 | 网关 `of.audit.gateway` 事件 |
+| --- | --- | --- | --- |
+| MySQL | 11 项，另查详情页正文 | 2 行，443 字节 | [17 条，12,273 字节](evidence/di-02/mysql-nats-gateway-audit.json) |
+| S3 | [14 项，5,855 字节](evidence/di-02/s3-public-json-connector-logs.json) | 2 行，443 字节 | [16 条，11,641 字节](evidence/di-02/s3-nats-gateway-audit.json) |
+| PostgreSQL | [14 项，5,834 字节](evidence/di-02/postgresql-public-json-connector-logs.json) | 2 行，443 字节 | [11 条，7,440 字节](evidence/di-02/postgresql-nats-gateway-audit.json) |
+| REST 订单 | [14 项，8,286 字节](evidence/di-02/rest-public-json-connector-logs.json) | 2 行，443 字节 | [11 条，7,441 字节](evidence/di-02/rest-bearer-nats-gateway-audit.json) |
+
+**独立密钥启动门控已通过工程验收。** [WP2.2 验收报告](data-integration-s1-security-acceptance.md)记录了 11/11 项二进制启动检查。生产模式缺少独立 `CREDENTIAL_ENCRYPTION_KEY` 时，进程在连接数据库前拒绝启动。空白、长度错误或等于旧 JWT 派生值的密钥也被拒绝；配置合规密钥的生产模式正对照通过健康检查。
+
+- [ ] **独立待办：核验实际生产部署配置。** 在具备授权访问条件后，核对运行中 Connector 的版本、生效的部署环境标识、独立密钥的 Secret 引用及健康状态。仅记录非敏感配置引用和结果，无需读取或归档密钥值。该项尚未执行，标准 4 保留生产待办。
 
 ### MySQL 订单作为 Pipeline 固定版本输入 {#mysql-pipeline-pin}
 
