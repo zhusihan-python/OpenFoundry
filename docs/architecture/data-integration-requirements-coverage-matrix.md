@@ -494,6 +494,18 @@ WP2.3 实测基线 `3191acbe4`。A、B 使用测试身份，分别从本地 Rust
 - C：CSV/JSON 推断——DVS CSV reader [file_rows.go:367-455](../../services/dataset-versioning-service/internal/handlers/file_rows.go) 固定首行表头/逗号 tab/BOM，非参数全集（CSV 参数化归 DI-08）；管道侧 dataset_input_real_dvs_test.go:16 读的是已导入 NDJSON，不是 raw 文件推断。
 - 待对齐 T2（以 T0 为前提）：路线图与源规划按 PipelineDef/TypeScript/DuckDB 描述（「管道写成代码（PipelineDef）已有」），本仓实际是 Go `pipeline_ir.v1` + local-table runtime；不自行换引擎/改语言，「研发写代码→IR」的交付契约需架构组与数据与接入组共同裁定。
 
+#### T2 研发定义交付的本地验收（2026-12-07）
+
+在 OpenFoundry `35806248e` 上，使用 Docker 中的 Pipeline、Dataset 和 Connector 服务及合成订单，验证了独立调用方按指定提交构建、按事务下载和从运行详情反查提交。定义提交来自单独的临时 Git 仓库。正式交付契约仍待裁定。
+
+| 核对项 | 操作与实测结果 |
+| --- | --- |
+| 定义与绑定 | 临时提交 `b5aa4cb6e63aad1ff7788d7c6002d8f2444415f6` 中的 `orders.json` 只选取 `order_id`、`amount_cents`。另一调用身份在独立克隆中运行同一提交的提交脚本，另行传入输入和输出数据集、分支、版本及输入事务。源 v2 已存在，实际绑定 `main` 的 v1。 |
+| 构建与回读 | 运行 `452fcc34-3dbc-47ce-914b-4273ba68d895` 成功。输出节点的标识与数据集事务回执的 `metadata.transaction_rid` 一致。只读账号按已提交的输出 v1 事务 `f3b7d0c4-1d57-4ee9-8a38-0372837e4158` 找到唯一文件 `578c06bb-4a23-4529-a572-1ccfba900dea`，下载返回 HTTP 200。两行订单 `0007`、`0011` 的金额分别为 1255、0 分，源 v2 的 `0007` 为 1742 分。下载的 77 字节与基准产物逐字节一致，SHA-256 为 `70c343adc6b2829ea08bc1794ae2bb2f33f007aef89306704960f77b67da7054`。 |
+| 反查定义 | 只读账号通过 `GET /api/v1/pipelines/{pipeline_id}/runs/{run_id}` 取得调用方传入的 `execution_context.definition`，其中包含仓库、提交、路径和文件摘要。第三个克隆按该提交读取 `orders.json`，重算 SHA-256 为 `6f5b2c5c53fcf67d05018dc30912d6ba06d6b0a9ea73024179bea56cfe8b6d8f`，与运行记录一致。未传 `context` 的对照运行只记录默认手动触发信息。 |
+
+本次未验证服务端核验 Git 来源或评审状态。架构组与数据与接入组仍需裁定，由受控 CI 在评审合并后登记来源是否足够，或是否要求运行时独立核验。下方第 3 项维持未勾选。
+
 **调度分项已闭合**：本模块 T8 已选 ADR-0037 CronJob→Kafka，WP3.2 工程实现与真实隔离 V1–V8 验收完成（[验收报告](data-integration-wp3-2-acceptance.md)），非生产部署、DI-03 不整体关闭。**剩余缺口**：代码交付契约落地（T2）；P2（批次 D，排在 C2 的 CSV 持久化配置交付之后，不阻塞本项 P0 收尾）：JSON 结构推断（嵌套展开策略、类型推断），CSV 通过 DI-08 的持久化配置接入。
 
 **前置依赖/协作边界**：开工门槛是 DI-01 中 Dataset 的身份、版本、Schema、输入/输出发布和权限契约冻结（**已由 S1 工程契约 v1 满足，2026-11-17 冻结**，见[契约文档](data-integration-s1-dataset-contract.md)；不必等 Core 其余细点）；调度实现另以 T8 为前置；契约裁定涉及架构组；调度长期授权与 ADR-0025/ADR-0037 边界（现 P2.4 arm 身份重启/过期需重授权——不等于长期后台身份或统一 Automate）。
