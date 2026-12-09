@@ -95,6 +95,8 @@ func buildPipelineParent(ctx context.Context, ports BuildLifecyclePorts, pipelin
 func writeResolutionHTTPError(w http.ResponseWriter, err error) {
 	var httpErr *DatasetHTTPError
 	switch {
+	case errors.Is(err, errFormalPublisher):
+		writeManualBuildError(w, http.StatusForbidden, errFormalPublisher.Error(), err)
 	case errors.Is(err, errDatasetOutputProjectionInvalid):
 		writeManualBuildError(w, http.StatusConflict, "dataset_output_projection_invalid", err)
 	case errors.Is(err, errManualJobSpecUnavailable):
@@ -308,6 +310,12 @@ func CreateBuild(w http.ResponseWriter, r *http.Request) {
 		writeResolutionHTTPError(w, err)
 		return
 	}
+	for _, rid := range body.OutputDatasetRIDs {
+		if formalOutputDenied(ctx, rid, args.BuildBranch) {
+			writeResolutionHTTPError(w, errFormalPublisher)
+			return
+		}
+	}
 	var targets manualOntologyTargets
 	if manual {
 		targets, err = manualGraphTargets(parent)
@@ -324,6 +332,20 @@ func CreateBuild(w http.ResponseWriter, r *http.Request) {
 	// transaction or any local lock exists.
 	specs, _, err := resolver.PreflightBuild(ctx, args, ports.JobSpecs, ports.Versioning)
 	if err != nil {
+		writeResolutionHTTPError(w, err)
+		return
+	}
+	checkFormalSpecs := func(specs []models.JobSpec) error {
+		for _, spec := range specs {
+			for _, rid := range spec.OutputDatasetRIDs {
+				if formalOutputDenied(ctx, rid, args.BuildBranch) {
+					return errFormalPublisher
+				}
+			}
+		}
+		return nil
+	}
+	if err := checkFormalSpecs(specs); err != nil {
 		writeResolutionHTTPError(w, err)
 		return
 	}
@@ -393,6 +415,18 @@ func CreateBuild(w http.ResponseWriter, r *http.Request) {
 		previous := args.SpecFreezer
 		args.SpecFreezer = func(fresh []models.JobSpec) error {
 			if err := targets.checkSpecs(fresh); err != nil {
+				return err
+			}
+			if previous != nil {
+				return previous(fresh)
+			}
+			return nil
+		}
+	}
+	if authmw.FormalOutputFromContext(ctx) != nil {
+		previous := args.SpecFreezer
+		args.SpecFreezer = func(fresh []models.JobSpec) error {
+			if err := checkFormalSpecs(fresh); err != nil {
 				return err
 			}
 			if previous != nil {

@@ -298,6 +298,10 @@ func TriggerPipelineRun(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, nil)
 		return
 	}
+	if err := authorizeFormalPipelineOutput(r, pipeline); err != nil {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
+		return
+	}
 	validationFailure, err := validationFailureForRuntimePipeline(pipeline)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_pipeline_graph", "detail": err.Error()})

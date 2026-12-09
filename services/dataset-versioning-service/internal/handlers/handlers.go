@@ -259,6 +259,9 @@ func (h *Handlers) CreateDataset(w http.ResponseWriter, r *http.Request) {
 		writeJSONErr(w, http.StatusBadRequest, "invalid body")
 		return
 	}
+	if body.ID != nil && !allowFormalWrite(w, r, *body.ID, "") {
+		return
+	}
 	if err := validateDatasetName(body.Name); err != nil {
 		writeJSONErr(w, http.StatusBadRequest, err.Error())
 		return
@@ -692,6 +695,9 @@ func (h *Handlers) CreateBranch(w http.ResponseWriter, r *http.Request) {
 			writeJSONErr(w, http.StatusBadRequest, "invalid body")
 			return
 		}
+		if !allowFormalWrite(w, r, datasetID, strings.TrimSpace(body.Name)) {
+			return
+		}
 		v, err := h.Repo.CreateRuntimeBranch(r.Context(), datasetID, &body, claims.Sub)
 		if err != nil {
 			writeBranchError(w, err)
@@ -716,6 +722,9 @@ func (h *Handlers) CreateBranch(w http.ResponseWriter, r *http.Request) {
 	if err := h.Repo.EnsureDefaultBranch(r.Context(), dataset); err != nil {
 		slog.Error("ensure default branch", slog.String("error", err.Error()))
 		writeJSONErr(w, http.StatusInternalServerError, "failed to ensure default branch")
+		return
+	}
+	if !allowFormalWrite(w, r, dataset.ID, strings.TrimSpace(body.Name)) {
 		return
 	}
 	v, err := h.Repo.CreateBranch(r.Context(), dataset, &body)

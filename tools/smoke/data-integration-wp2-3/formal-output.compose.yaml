@@ -1,0 +1,7 @@
+services:
+  dataset:
+    environment:
+      OF_FORMAL_OUTPUT_POLICY: ${OF_FORMAL_OUTPUT_POLICY:?}
+  pipeline:
+    environment:
+      OF_FORMAL_OUTPUT_POLICY: ${OF_FORMAL_OUTPUT_POLICY:?}

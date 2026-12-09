@@ -93,6 +93,9 @@ func (h *Handlers) commitOutputGroup(w http.ResponseWriter, r *http.Request, sta
 		}
 		body := member.Output
 		branch := strings.TrimSpace(body.Branch)
+		if !allowFormalWrite(w, r, id, branch) {
+			return
+		}
 		var build func(context.Context, repo.OutputCommitTxStore) (models.CommitDatasetOutputResponse, error)
 		if staged {
 			build = h.stagedKeyedOutputCommitBuild(member.DatasetRID, body, branch, id, scope, claims, &links)

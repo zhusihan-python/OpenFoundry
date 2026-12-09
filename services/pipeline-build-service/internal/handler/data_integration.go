@@ -121,6 +121,10 @@ func RetryPipelineRun(w http.ResponseWriter, r *http.Request) {
 	req := models.TriggerPipelineRequest{FromNodeID: fromNodeID, SkipUnchanged: body.SkipUnchanged}
 	run, err := startPipelineRun(r, pipeline, req, previous.StartedBy, "retry", fromNodeID, &previous.ID, previous.AttemptNumber+1, previous.ExecutionContext, repo)
 	if err != nil {
+		if errors.Is(err, errFormalPublisher) {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
+			return
+		}
 		var validationFailure pipelineStrictValidationFailure
 		if errors.As(err, &validationFailure) {
 			writePipelineSchemaValidationFailure(w, validationFailure.Report)
@@ -236,6 +240,9 @@ func currentDataIntegrationRunRepository(w http.ResponseWriter) (DataIntegration
 }
 
 func startPipelineRun(r *http.Request, pipeline *models.Pipeline, req models.TriggerPipelineRequest, startedBy *uuid.UUID, triggerType string, fromNodeID *string, retryOfRunID *uuid.UUID, attemptNumber int32, contextJSON json.RawMessage, repo DataIntegrationRunRepository) (*models.PipelineRun, error) {
+	if err := authorizeFormalPipelineOutput(r, pipeline); err != nil {
+		return nil, err
+	}
 	ports, _ := currentExecutionPorts()
 	validationFailure, err := validationFailureForRuntimePipeline(pipeline)
 	if err != nil {
